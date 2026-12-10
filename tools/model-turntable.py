@@ -15,6 +15,8 @@ import numpy as np
 
 OUT = sys.argv[-1].rstrip('/')
 LETRA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'brand', 'letra')
+# square crops of each project's key art from RECAP (see assets/covers/README.md)
+COVERS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'covers')
 TEX = 2048
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -317,7 +319,7 @@ l.new(tn.outputs['Color'], nm.inputs['Color'])
 l.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
 vinyl.data.materials.append(VINYL)
 
-# ---------- white-label sleeves: one mesh, five kraft textures with their own wear ----------
+# ---------- sleeves: one mesh, five printed covers with their own wear ----------
 def blur(a, sigma):
     """Gaussian blur through the FFT (no scipy inside bpy)."""
     n = a.shape[0]
@@ -325,33 +327,32 @@ def blur(a, sigma):
     g = np.exp(-2 * (math.pi * sigma) ** 2 * (f[:, None] ** 2 + f[None, :] ** 2))
     return np.real(np.fft.ifft2(np.fft.fft2(a) * g))
 
-def kraft(seed, size=1024):
+def printed_cover(code, seed, size=1024):
+    """Project art printed on card: grain, ring wear, rubbed edges, and a sticker with Jorge's number."""
+    img = bpy.data.images.load(f'{COVERS}/{code}.jpg')
+    assert tuple(img.size) == (size, size), f'{code}.jpg must be {size}px square'
+    col = np.array(img.pixels[:], np.float32).reshape(size, size, 4)[..., :3].copy()
+    bpy.data.images.remove(img)
     rng = np.random.default_rng(seed)
     y, x = (np.mgrid[0:size, 0:size] + .5) / size
-    fibres = blur(rng.standard_normal((size, size)), 1.2) * 1.6 + blur(rng.standard_normal((size, size)), 18) * 6
-    streak = blur(rng.standard_normal((size, size)) * (rng.random((size, size)) > .995), .8) * 3
-    tone = np.clip(.5 + .06 * fibres + streak, 0, 1)
-    kraft_dark, kraft_light = np.array([.50, .38, .22]), np.array([.66, .52, .33])
-    col = kraft_dark + (kraft_light - kraft_dark) * tone[..., None]
-    # ring wear: the record pressing through the card, strength differs per sleeve
-    cx, cy = .5 + rng.uniform(-.02, .02), .5 + rng.uniform(-.02, .02)
-    r = np.hypot(x - cx, y - cy)
-    ring = np.exp(-((r - .46) / .012) ** 2) + .5 * np.exp(-((r - .16) / .01) ** 2)
-    ring *= (blur(rng.standard_normal((size, size)), 25) * 8 + .6).clip(0, 1) * rng.uniform(.15, .4)
-    # edge and corner rub
+    grain = blur(rng.standard_normal((size, size)), 1.0)
+    col *= (1 + .05 * grain)[..., None]
+    r = np.hypot(x - .5 - rng.uniform(-.015, .015), y - .5 - rng.uniform(-.015, .015))
+    ring = np.exp(-((r - .46) / .01) ** 2) * (blur(rng.standard_normal((size, size)), 25) * 8 + .5).clip(0, 1) * rng.uniform(.08, .2)
     edge = np.minimum.reduce([x, 1 - x, y, 1 - y])
-    rub = np.exp(-edge / .012) * (blur(rng.standard_normal((size, size)), 3) * 3 + .7).clip(0, 1) * .5
-    col = col * (1 + .35 * ring[..., None]) + rub[..., None] * .18
-    # vermilion rubber stamp (#E0391F), uneven ink, random place and tilt
-    sx, sy = rng.uniform(.22, .78), rng.uniform(.12, .3)
-    rs = np.hypot(x - sx, y - sy)
-    ink_mask = ((rs > .055) & (rs < .068)) | ((rs > .044) & (rs < .047))
-    ink = ink_mask * (blur(rng.random((size, size)), 1.5) > rng.uniform(.47, .53))
-    ink = blur(ink.astype(float), .7).clip(0, 1) * rng.uniform(.7, .95)
-    vermilion = np.array([.745, .041, .013])  # linear of #E0391F
-    col = col * (1 - ink[..., None]) + (col * vermilion * 1.4) * ink[..., None]
-    rough = np.clip(.82 + .05 * fibres - .15 * ink, .5, 1)
-    return np.clip(col, 0, 1), rough
+    rub = np.exp(-edge / .008) * (blur(rng.standard_normal((size, size)), 2.5) * 3 + .6).clip(0, 1) * .6
+    card = np.array([.86, .83, .76])  # grey board showing through worn print
+    col += (1 - col) * ring[..., None]
+    col += (card - col) * rub[..., None]
+    # sticker: bone label, soft shadow, number in marker (top-left, slightly crooked)
+    sx, sy, ang = rng.uniform(150, 190), rng.uniform(880, 910), rng.uniform(-5, 3)
+    shape = np.ones((110, 250), np.float32)
+    shadow = np.pad(shape, 12)
+    shadow = blur(np.pad(shadow, ((0, 512 - shadow.shape[0]), (0, 512 - shadow.shape[1]))), 3)[:shadow.shape[0], :shadow.shape[1]]
+    stamp(col, shadow * .35, sx + 3, sy - 4, (0, 0, 0), ang)
+    stamp(col, shape, sx, sy, (.925, .910, .875), ang)
+    stamp(col, handwriting(code, 70), sx, sy, INK, ang + rng.uniform(-2, 2), .95)
+    return np.clip(col, 0, 1)
 
 SLEEVE_W = .314
 def sleeve_build(bm):
@@ -366,10 +367,7 @@ for loop in sleeve_mesh.loops:
     uvl.data[loop.index].uv = (co.x / SLEEVE_W + .5, co.y / SLEEVE_W + .5)
 for i in range(1, 6):
     code = f'JP-00{i}'
-    col, _ = kraft(100 + i)
-    rng = np.random.default_rng(200 + i)
-    # catalogue number in marker, top-left like a pressing plant would scribble it
-    stamp(col, handwriting(code, 110), rng.uniform(250, 330), rng.uniform(850, 900), INK, rng.uniform(-6, 4), .92)
+    col = printed_cover(code, 100 + i)
     m = bpy.data.materials.new(f'Funda {code}')
     nn, ll = m.node_tree.nodes, m.node_tree.links
     tc = nn.new('ShaderNodeTexImage'); tc.image = np_image(f'sleeve_{code}', col, False)
