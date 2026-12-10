@@ -1,0 +1,58 @@
+---
+// Test bench for the new turntable scene; the real home wires the same API to its own DOM.
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Laboratorio · tocadiscos</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #ece8df; color: #141312; font: 14px/1.4 system-ui, sans-serif; }
+      #stage { position: fixed; inset: 0; }
+      #stage canvas { display: block; width: 100%; height: 100%; }
+      nav { position: fixed; left: 1.5rem; bottom: 1.5rem; display: flex; gap: .5rem; flex-wrap: wrap; }
+      button { font: inherit; padding: .5rem .8rem; border: 1px solid #141312; background: #ece8df; color: inherit; border-radius: 2px; cursor: pointer; }
+      button[aria-pressed="true"] { background: #141312; color: #ece8df; }
+      button:focus-visible { outline: 2px solid #e0391f; outline-offset: 2px; }
+      #stats { position: fixed; right: 1rem; top: 1rem; font: 12px ui-monospace, monospace; color: #8c877e; }
+    </style>
+  </head>
+  <body>
+    <div id="stage" aria-hidden="true"></div>
+    <nav aria-label="Discos">
+      {['JP-001', 'JP-002', 'JP-003', 'JP-004', 'JP-005'].map((code, i) => <button data-i={i} aria-pressed="false">{code}</button>)}
+      <button id="close">Cerrar</button>
+    </nav>
+    <output id="stats"></output>
+    <script>
+      import { createTurntableScene } from '../../scripts/turntable-scene';
+      const stage = document.getElementById('stage')!;
+      const stats = document.getElementById('stats')!;
+      const t0 = performance.now();
+      const scene = await createTurntableScene(stage);
+      stats.textContent = `cargado en ${Math.round(performance.now() - t0)} ms`;
+      (window as any).turntable = scene;
+      await scene.intro();
+      (window as any).turntableReady = true;
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('button[data-i]')];
+      const choose = async (i: number) => {
+        buttons.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.i) === i)));
+        await scene.select(i);
+      };
+      buttons.forEach(b => b.addEventListener('click', () => choose(Number(b.dataset.i))));
+      document.getElementById('close')!.addEventListener('click', () => {
+        buttons.forEach(b => b.setAttribute('aria-pressed', 'false'));
+        scene.close();
+      });
+      stage.addEventListener('pointermove', e => {
+        const i = scene.pick(e.clientX, e.clientY);
+        scene.hover(i);
+        stage.style.cursor = i === null ? '' : 'pointer';
+      });
+      stage.addEventListener('click', e => { const i = scene.pick(e.clientX, e.clientY); if (i !== null) choose(i); });
+      addEventListener('scroll', () => scene.scroll(scrollY / innerHeight));
+    </script>
+  </body>
+</html>

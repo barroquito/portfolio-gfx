@@ -1,0 +1,350 @@
+// New home scene: the v2 turntable (tools/model-turntable.py) with the white-label collection.
+// Storyboard: stack → arc on load; pick a sleeve → its record goes to the platter, the deck docks right.
+// The page owns the DOM (project list, case panel); this module only drives WebGL.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { gsap } from 'gsap';
+
+export type TurntableScene = {
+  /** Stack unfolds into the arc around the deck (instant with reduced motion). */
+  intro: () => Promise<void>;
+  /** Sleeve index (0 = JP-001) under the pointer, or null. */
+  pick: (clientX: number, clientY: number) => number | null;
+  hover: (index: number | null) => void;
+  /** Record of sleeve `index` goes onto the platter; the deck docks right and starts playing. */
+  select: (index: number) => Promise<void>;
+  /** Back to the centred deck and the arc; the record stays on the platter. */
+  close: () => Promise<void>;
+  /** Scroll progress of the open case (0..1): scrubs the platter on top of its 33⅓ rpm. */
+  scroll: (progress: number) => void;
+  dispose: () => void;
+};
+
+const MODEL = '/models/tocadiscos-v2.glb';
+const CODES = ['JP-001', 'JP-002', 'JP-003', 'JP-004', 'JP-005'];
+const RPM33 = (33.333 / 60) * Math.PI * 2;
+const LEAD_IN = 0.146; // stylus radius on a 12" record, metres
+
+export async function createTurntableScene(host: HTMLElement): Promise<TurntableScene> {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.AgXToneMapping;
+  host.append(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.9;
+  pmrem.dispose();
+
+  const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
+  const target = new THREE.Vector3(0, 0.11, -0.16);
+
+  const ktx2 = new KTX2Loader().setTranscoderPath('/vendor/basis/').detectSupport(renderer);
+  const gltf = await new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL);
+  ktx2.dispose();
+  const root = gltf.scene;
+  scene.add(root);
+  const need = (name: string) => {
+    const o = root.getObjectByName(name);
+    if (!o) throw new Error(`${MODEL} is missing ${name}`);
+    return o;
+  };
+  const platter = need('PLATTER');
+  const arm = need('TONEARM_PIVOT');
+  const firstRecord = need('VINYL') as THREE.Mesh;
+  need('DUST_COVER_HINGE').visible = false; // the cover would sit inside the sleeve arc
+  const shadow = need('CONTACT_SHADOW') as THREE.Mesh;
+  (shadow.material as THREE.Material).depthWrite = false;
+
+  // Vinyl: clearcoat plus circular anisotropy gives the moving groove highlight.
+  const vinylSource = firstRecord.material as THREE.MeshStandardMaterial;
+  const vinyl = new THREE.MeshPhysicalMaterial({
+    map: vinylSource.map, normalMap: vinylSource.normalMap, roughnessMap: vinylSource.roughnessMap,
+    roughness: 1, metalness: 0, clearcoat: 0.2, clearcoatRoughness: 0.35,
+    anisotropy: 0.7, anisotropyMap: circularAnisotropy(256),
+  });
+  firstRecord.material = vinyl;
+
+  // Every record is a group centred on the disc: mesh quantization gives the VINYL node its own
+  // scale/offset, so animating and labelling a plain wrapper keeps the maths in metres.
+  const discBox = new THREE.Box3().setFromObject(firstRecord);
+  const discCentre = discBox.getCenter(new THREE.Vector3());
+  const wrap = (disc: THREE.Object3D) => {
+    const g = new THREE.Group();
+    g.position.copy(discCentre);
+    disc.position.sub(discCentre);
+    g.add(disc);
+    return g;
+  };
+  const restY = discCentre.y;
+  const template = firstRecord.clone();
+  const record0 = wrap(firstRecord);
+  root.add(record0);
+  // Records for JP-001..005: same disc, label overlaid with Jorge's handwritten number.
+  const records = await Promise.all(CODES.map(async code => {
+    const g = wrap(template.clone());
+    const label = new THREE.Mesh(new THREE.CircleGeometry(0.0505, 64),
+      new THREE.MeshStandardMaterial({ map: await labelTexture(code), roughness: 0.6 }));
+    label.rotation.x = -Math.PI / 2;
+    label.position.y = discBox.max.y - discCentre.y + 0.00005;
+    g.add(label);
+    g.visible = false;
+    return g;
+  }));
+
+  const sleeves = CODES.map(code => need(`SLEEVE_${code}`));
+  const crate = new THREE.Group();
+  scene.add(crate);
+  sleeves.forEach(s => crate.attach(s));
+  records.forEach(r => crate.add(r));
+
+  // Layouts: a flat stack left of the deck, and a standing arc behind it.
+  const stackAt = (i: number) => ({
+    p: new THREE.Vector3(-0.42, 0.002 + i * 0.0036, 0.06), r: new THREE.Euler(0, 0.12 * Math.sin(i * 2.3), 0, 'YXZ'),
+  });
+  const arcAt = (i: number) => {
+    const a = THREE.MathUtils.degToRad(-60 + i * 30);
+    const lean = THREE.MathUtils.degToRad(68); // leaning back like records propped in a crate
+    return { p: new THREE.Vector3(Math.sin(a) * 0.5 - 0.05, Math.sin(lean) * 0.157, -Math.cos(a) * 0.5 - 0.02),
+      r: new THREE.Euler(lean, -a, 0, 'YXZ') };
+  };
+  // While a record plays the collection slides out of frame, leaving the left half to the case.
+  const awayAt = (i: number) => { const t = stackAt(i); t.p.x -= 1.1; return t; };
+  const place = (o: THREE.Object3D, t: { p: THREE.Vector3; r: THREE.Euler }) => {
+    o.position.copy(t.p); o.rotation.copy(t.r);
+  };
+  sleeves.forEach((s, i) => place(s, stackAt(i)));
+
+  const spindle = platter.getWorldPosition(new THREE.Vector3());
+  // Tonearm angle that puts the stylus on the lead-in groove, solved once.
+  const restAngle = arm.rotation.y;
+  const playAngle = solveArm();
+
+  // ---------- render loop: only while something moves ----------
+  let dpr = Math.min(devicePixelRatio, 1.75);
+  let dock = 0; // 0 centred, 1 docked right (via a frustum shift, so nothing in the scene moves)
+  let playing = false;
+  let spin = 0;
+  let scrub = 0;
+  let dirty = true;
+  let visible = true;
+  let slowFrames = 0;
+  const invalidate = () => { dirty = true; };
+
+  function resize() {
+    const w = host.clientWidth || 1;
+    const h = host.clientHeight || 1;
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    // keep ~0.95 m of table in frame on wide screens, more distance when narrow
+    const dist = 1.45 / Math.min(1, camera.aspect / 1.3);
+    camera.position.set(0.18, 0.62, 0.95).normalize().multiplyScalar(dist).add(target);
+    camera.lookAt(target);
+    camera.setViewOffset(w, h, -w * 0.24 * dock, 0, w, h);
+    camera.updateProjectionMatrix();
+    invalidate();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(host);
+  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; invalidate(); });
+  io.observe(host);
+  resize();
+
+  function tick(_t: number, deltaMs: number) {
+    if (!visible || document.hidden) return;
+    if (playing) { spin += RPM33 * Math.min(deltaMs, 50) / 1000; dirty = true; }
+    if (!dirty) return;
+    platter.rotation.y = -(spin + scrub);
+    renderer.render(scene, camera);
+    dirty = false;
+    // drop to DPR 1 if frames stay slow (≈ <45 fps for 1 s)
+    if (dpr > 1 && deltaMs > 22) { if (++slowFrames > 60) { dpr = 1; resize(); } } else slowFrames = 0;
+  }
+  gsap.ticker.add(tick);
+  // Every tween calls invalidate on update; this list is only for killing them on dispose.
+  const tweened: object[] = [...sleeves.flatMap(s => [s.position, s.rotation]), ...records.flatMap(r => [r.position, r.rotation]),
+    record0.position, record0.rotation, arm.rotation];
+  const dockProxy = { v: 0 };
+  tweened.push(dockProxy);
+
+  const tl = () => gsap.timeline({ onUpdate: invalidate });
+  const D = (s: number) => (reduced ? 0 : s);
+
+  function toLayout(layout: (i: number) => { p: THREE.Vector3; r: THREE.Euler }, stagger: number, duration: number) {
+    const t = tl();
+    sleeves.forEach((s, i) => {
+      const to = layout(i);
+      t.to(s.position, { x: to.p.x, y: to.p.y, z: to.p.z, duration: D(duration), ease: 'power3.inOut' }, D(i * stagger));
+      t.to(s.rotation, { x: to.r.x, y: to.r.y, z: to.r.z, duration: D(duration), ease: 'power3.inOut' }, D(i * stagger));
+    });
+    return t;
+  }
+
+  let current: THREE.Object3D = record0;
+  let currentIndex: number | null = null; // null = JP-000 (no sleeve)
+  let hovered: number | null = null;
+  let busy = true; // until the arc is out
+
+  function setDock(to: number) {
+    return gsap.to(dockProxy, { v: to, duration: D(0.9), ease: 'power3.inOut', onUpdate: () => { dock = dockProxy.v; resize(); } });
+  }
+
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+
+  return {
+    intro: async () => { await toLayout(arcAt, 0.07, 1.1); busy = false; },
+
+    pick(x, y) {
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      // test the deck too, so a sleeve hidden behind it is not picked through it
+      const hit = raycaster.intersectObjects([...sleeves, root], true)[0];
+      const i = hit ? sleeves.indexOf(hit.object) : -1;
+      return i < 0 ? null : i;
+    },
+
+    hover(index) {
+      if (index === hovered || busy || dock > 0) return;
+      const prev = hovered;
+      hovered = index;
+      if (prev !== null) gsap.to(sleeves[prev].position, { y: arcAt(prev).p.y, duration: D(0.35), ease: 'power2.out', onUpdate: invalidate });
+      if (index !== null) gsap.to(sleeves[index].position, { y: arcAt(index).p.y + 0.03, duration: D(0.35), ease: 'power2.out', onUpdate: invalidate });
+    },
+
+    async select(index) {
+      if (busy || (index === currentIndex && dock === 1)) return;
+      busy = true;
+      if (index === currentIndex) { // reopening the record already on the platter: only dock again
+        await Promise.all([setDock(1), toLayout(awayAt, 0.04, 0.7)]);
+        busy = false;
+        return;
+      }
+      hovered = null;
+      const sleeve = sleeves[index];
+      const next = records[index];
+      const t = tl();
+      // 1. arm back to rest, old record lifts off and leaves (into its sleeve, or away for JP-000)
+      t.to(arm.rotation, { y: restAngle, duration: D(0.5), ease: 'power2.inOut' });
+      const old = current;
+      const oldIndex = currentIndex;
+      t.add(() => { crate.attach(old); playing = false; });
+      t.to(old.position, { y: '+=0.06', duration: D(0.35), ease: 'power2.out' });
+      const away = oldIndex === null ? new THREE.Vector3(-0.6, 0.25, -0.3) : sleeves[oldIndex].position.clone();
+      t.to(old.position, { x: away.x, y: away.y, z: away.z, duration: D(0.6), ease: 'power2.in' });
+      t.add(() => { old.visible = false; });
+      // 2. new record slides up out of its sleeve, flips flat and lands on the spindle
+      t.add(() => {
+        next.position.copy(sleeve.position);
+        next.rotation.copy(sleeve.rotation);
+        next.visible = true;
+      }, '<');
+      t.to(next.position, { y: sleeve.position.y + 0.33, duration: D(0.55), ease: 'power2.out' }, '<');
+      t.to(next.rotation, { x: 0, y: 0, z: 0, duration: D(0.6), ease: 'power2.inOut' }, '>-0.1');
+      t.to(next.position, { x: spindle.x, z: spindle.z, y: restY + 0.05, duration: D(0.6), ease: 'power2.inOut' }, '<');
+      t.to(next.position, { y: restY, duration: D(0.3), ease: 'power2.in' });
+      // 3. the collection packs away into the stack while the deck docks right
+      t.add(() => { setDock(1); toLayout(awayAt, 0.04, 0.7); }, D(0.4));
+      t.add(() => { platter.attach(next); });
+      t.to(arm.rotation, { y: playAngle, duration: D(0.8), ease: 'power2.inOut' });
+      t.add(() => { playing = !reduced; });
+      await t;
+      current = next;
+      currentIndex = index;
+      busy = false;
+    },
+
+    async close() {
+      if (busy) return;
+      busy = true;
+      scrub = 0;
+      await Promise.all([setDock(0), toLayout(arcAt, 0.05, 0.9)]);
+      busy = false;
+    },
+
+    scroll(progress) { scrub = progress * Math.PI * 4; invalidate(); },
+
+    dispose() {
+      gsap.ticker.remove(tick);
+      ro.disconnect();
+      io.disconnect();
+      gsap.killTweensOf(tweened);
+      scene.traverse(o => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.geometry.dispose();
+        for (const m of [o.material].flat()) {
+          for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose();
+          m.dispose();
+        }
+      });
+      scene.environment?.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+
+  function solveArm() {
+    // Stylus sits under the headshell, 0.216 m from the pivot along local +Z (Blender -Y).
+    const stylus = new THREE.Vector3(-0.004, 0, 0.216);
+    let best = restAngle;
+    let err = Infinity;
+    for (let a = restAngle - 0.8; a <= restAngle + 0.8; a += 0.002) {
+      arm.rotation.y = a;
+      arm.updateMatrixWorld(true);
+      const p = arm.localToWorld(stylus.clone());
+      const e = Math.abs(Math.hypot(p.x - spindle.x, p.z - spindle.z) - LEAD_IN);
+      if (p.x < arm.getWorldPosition(new THREE.Vector3()).x && e < err) { err = e; best = a; }
+    }
+    arm.rotation.y = restAngle;
+    return best;
+  }
+}
+
+/** Tangential direction everywhere: the highlight runs round the grooves, not across them. */
+function circularAnisotropy(size: number) {
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const dx = x + 0.5 - size / 2;
+    const dy = y + 0.5 - size / 2;
+    const r = Math.hypot(dx, dy) || 1;
+    const i = (y * size + x) * 4;
+    data[i] = ((-dy / r) * 0.5 + 0.5) * 255;
+    data[i + 1] = ((dx / r) * 0.5 + 0.5) * 255;
+    data[i + 2] = 255;
+    data[i + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Bone label with Jorge's traced handwriting (public/brand/letra). */
+async function labelTexture(code: string) {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ECE8DF';
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = '#141312';
+  ctx.beginPath();
+  ctx.arc(size / 2, size / 2, size * 0.036, 0, Math.PI * 2); // spindle hole shadow
+  ctx.fill();
+  const img = new Image();
+  img.src = `/brand/letra/${code}.svg`;
+  await img.decode();
+  const w = size * 0.5;
+  const h = (w * img.naturalHeight) / img.naturalWidth;
+  ctx.drawImage(img, (size - w) / 2, size * 0.62 - h / 2, w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
