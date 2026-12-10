@@ -150,6 +150,63 @@ for i, x in enumerate((.118, .168)):
     cyl(f'KNOB_{i}', .011, .012, (x, -.15, TOP + .006), ARM_BLACK, root, .0012, 48, bseg=3)
     cyl(f'KNOB_CAP_{i}', .0075, .0012, (x, -.15, TOP + .0126), ALU, root, .0003, 48)
 
+# ---------- silkscreen: printed legends as one alpha decal (sharp, cheap, no atlas texels) ----------
+def silkscreen_svg():
+    """110 x 110 mm sheet: top half = knob legends, bottom half = power switch legends."""
+    ink = '#d9d4ca'
+    t = lambda x, y, s, txt, a='middle', w=500: (f'<text x="{x:.2f}" y="{y:.2f}" font-size="{s}" text-anchor="{a}" '
+                                                f'font-family="Inter" font-weight="{w}" letter-spacing="{s * .14:.2f}" fill="{ink}">{txt}</text>')
+    out = []
+    def ticks(cx, cy, r0, r1, angles, width=.35):
+        for a in angles:
+            ra = math.radians(a - 90)
+            out.append(f'<line x1="{cx + r0 * math.cos(ra):.2f}" y1="{cy + r0 * math.sin(ra):.2f}" x2="{cx + r1 * math.cos(ra):.2f}" '
+                       f'y2="{cy + r1 * math.sin(ra):.2f}" stroke="{ink}" stroke-width="{width}" stroke-linecap="round"/>')
+    k0, k1, ky = (30, 30), (80, 30), 30
+    # speed selector
+    ticks(30, ky, 13, 15.5, (-40, 40), .45)
+    out += [t(30 + 21 * math.sin(math.radians(-40)), ky - 21 * math.cos(math.radians(-40)) + 1, 2.4, '33'),
+            t(30 + 21 * math.sin(math.radians(40)), ky - 21 * math.cos(math.radians(40)) + 1, 2.4, '45'),
+            t(30, ky + 19, 2.1, 'SPEED')]
+    # volume scale: 0-10 on a 270 degree sweep, longer tick every 5
+    ang = [-135 + 27 * i for i in range(11)]
+    ticks(80, ky, 13, 14.6, ang)
+    ticks(80, ky, 13, 16, ang[::5], .45)
+    out += [t(80 + 20.5 * math.sin(math.radians(a)), ky - 20.5 * math.cos(math.radians(a)) + .8, 1.9, str(i)) for i, a in zip((0, 5, 10), ang[::5])]
+    out += [t(80, ky + 19, 2.1, 'VOLUME')]
+    # power toggle (switch at x 30, y 82.5 of the lower half)
+    out += [t(36, 80, 2.1, 'ON', 'start'), t(36, 88.6, 2.1, 'OFF', 'start'), t(30, 99, 2.1, 'POWER'),
+            f'<circle cx="24.5" cy="79.2" r=".7" fill="#e0391f"/>',
+            t(48, 84, 1.9, 'BELT DRIVE  ·  33 / 45 RPM', 'start', 400)]
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 110 110">'
+            + ''.join(out) + '</svg>')
+
+open(f'{OUT}/silkscreen.svg', 'w').write(silkscreen_svg())
+subprocess.run(['rsvg-convert', '-o', f'{OUT}/silkscreen.png', f'{OUT}/silkscreen.svg'], check=True)
+SILK = bpy.data.materials.new('Serigrafía')
+SILK.blend_method = 'BLEND'
+nn, ll = SILK.node_tree.nodes, SILK.node_tree.links
+tsilk = nn.new('ShaderNodeTexImage'); tsilk.image = bpy.data.images.load(f'{OUT}/silkscreen.png'); tsilk.image.pack()
+ll.new(tsilk.outputs['Color'], nn['Principled BSDF'].inputs['Base Color'])
+ll.new(tsilk.outputs['Alpha'], nn['Principled BSDF'].inputs['Alpha'])
+nn['Principled BSDF'].inputs['Roughness'].default_value = .5  # ink sits slightly glossier than the powder coat
+CARD = .11
+def silk_card(name, cx, cy, v0):
+    def b(bm):
+        bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=CARD / 2)
+        bmesh.ops.scale(bm, vec=(1, .5, 1), verts=bm.verts)
+    o = mesh_obj(name, b, root, SILK, (cx, cy, TOP + .0002))
+    lay = o.data.uv_layers.new(name='UVMap')
+    for loop in o.data.loops:
+        co = o.data.vertices[loop.vertex_index].co
+        lay.data[loop.index].uv = (co.x / CARD + .5, v0 + (co.y / (CARD / 2) + .5) * .5)
+# knob centres sit 2.5 mm below each card's centre (svg y 30 of a 55 mm half)
+silk_card('SILKSCREEN_CONTROLS', .143, -.1475, .5)
+silk_card('SILKSCREEN_POWER', -.155, -.1475, 0.)
+box('POWER_BASE', (.011, .016, .002), (-.18, -.1475, TOP + .001), ARM_BLACK, root, .0006)
+lever = cyl('POWER_LEVER', .0016, .009, (-.18, -.1445, TOP + .0055), ALU, root, .0004, 24)
+lever.rotation_euler = (math.radians(-18), 0, 0)  # flicked to ON (towards the back)
+
 # acrylic dust cover, open on its hinges; web may hide it
 hinge = link(bpy.data.objects.new('DUST_COVER_HINGE', None), root)
 hinge.location = (0, D / 2 - .004, TOP + .004)
@@ -355,7 +412,7 @@ for loop in shadow.data.loops:
     suv.data[loop.index].uv = (co.x / .66 + .5, co.y / .56 + .5)
 
 # ---------- bake everything except the vinyl into one atlas ----------
-parts = [o for o in scene.objects if o.type == 'MESH' and o.name != 'VINYL' and not o.name.startswith(('SLEEVE', 'CONTACT_SHADOW', 'DUST_COVER'))]
+parts = [o for o in scene.objects if o.type == 'MESH' and o.name != 'VINYL' and not o.name.startswith(('SLEEVE', 'CONTACT_SHADOW', 'DUST_COVER', 'SILKSCREEN'))]
 for o in parts:
     o.select_set(True)
 bpy.context.view_layer.objects.active = parts[0]

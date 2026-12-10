@@ -3,6 +3,7 @@
 Run: python tools/render-preview.py MODEL.glb OUT.png [samples]
 """
 import math
+import os
 import sys
 import bpy
 from mathutils import Vector
@@ -37,8 +38,10 @@ s.world.node_tree.nodes['Background'].inputs['Color'].default_value = (.55, .53,
 
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
 cam.data.lens = 55
-cam.location = (.42, -.62, .48)
-cam.rotation_euler = (Vector((0, .0, .06)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+close = os.environ.get('CLOSE')  # CLOSE=1: detail shot of the front-right controls
+cam.location = (.30, -.42, .25) if close else (.42, -.62, .48)
+target = Vector((.08, -.13, .05)) if close else Vector((0, .0, .06))
+cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
 s.collection.objects.link(cam)
 s.camera = cam
 s.render.engine = 'CYCLES'
