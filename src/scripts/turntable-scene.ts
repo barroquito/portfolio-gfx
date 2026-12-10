@@ -14,7 +14,7 @@ export type TurntableScene = {
   /** Sleeve index (0 = JP-001) under the pointer, or null. */
   pick: (clientX: number, clientY: number) => number | null;
   hover: (index: number | null) => void;
-  /** Record of sleeve `index` goes onto the platter; the deck docks right and starts playing. */
+  /** Record of sleeve `index` (-1 = JP-000, the record that starts on the platter) goes onto it; the deck docks right and starts playing. */
   select: (index: number) => Promise<void>;
   /** Back to the centred deck and the arc; the record stays on the platter. */
   close: () => Promise<void>;
@@ -220,16 +220,18 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     },
 
     async select(index) {
-      if (busy || (index === currentIndex && dock === 1)) return;
+      const slot = index < 0 ? null : index; // null = JP-000
+      if (busy || (slot === currentIndex && dock === 1)) return;
       busy = true;
-      if (index === currentIndex) { // reopening the record already on the platter: only dock again
+      if (slot === currentIndex) { // reopening the record already on the platter: only dock again
         await Promise.all([setDock(1), toLayout(awayAt, 0.04, 0.7)]);
         busy = false;
         return;
       }
       hovered = null;
-      const sleeve = sleeves[index];
-      const next = records[index];
+      // JP-000 has no sleeve: it comes back from where it left, beside the deck
+      const sleeve = slot === null ? { position: new THREE.Vector3(-0.6, 0.25, -0.3), rotation: new THREE.Euler(0, 0, 0) } : sleeves[slot];
+      const next = slot === null ? record0 : records[slot];
       const t = tl();
       // 1. arm back to rest, old record lifts off and leaves (into its sleeve, or away for JP-000)
       t.to(arm.rotation, { y: restAngle, duration: D(0.5), ease: 'power2.inOut' });
@@ -257,7 +259,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       t.add(() => { playing = !reduced; });
       await t;
       current = next;
-      currentIndex = index;
+      currentIndex = slot;
       busy = false;
     },
 

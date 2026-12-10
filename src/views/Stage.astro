@@ -1,0 +1,111 @@
+---
+// New home: the turntable is the whole interface. Picking a record opens its case on the left, no page change.
+import sharp from 'sharp';
+import path from 'node:path';
+import '@fontsource-variable/inter';
+import '../styles/stage.css';
+import { stageCases } from '../data/stage-cases';
+import { localize, localizedPath, type Language } from '../data/language';
+
+interface Props { language: Language }
+const { language } = Astro.props;
+const t = localize(language);
+const cases = stageCases(language);
+const other = language === 'es' ? 'en' : 'es';
+
+// Intrinsic ratios up front so nothing shifts while a case scrolls in.
+const ratio = async (src?: string) => {
+  if (!src) return 1.5;
+  const m = await sharp(path.join(process.cwd(), 'public', src)).metadata();
+  return (m.width ?? 3) / (m.height ?? 2);
+};
+const withRatios = await Promise.all(cases.map(async c => ({
+  ...c,
+  sections: await Promise.all(c.sections.map(async s => ({
+    ...s, pieces: await Promise.all(s.pieces.map(async p => ({ ...p, ratio: await ratio(p.poster ?? p.src) }))),
+  }))),
+})));
+const title = t('Jorge Pindado — Diseño gráfico y dirección de arte', 'Jorge Pindado — Graphic design and art direction');
+const description = t('Portfolio de Jorge Pindado. Diseño gráfico y dirección de arte en Madrid.', 'Jorge Pindado’s portfolio. Graphic design and art direction in Madrid.');
+const site = Astro.site!;
+---
+<!doctype html>
+<html lang={language}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#ece8df" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <link rel="canonical" href={new URL(localizedPath(language), site)} />
+    {(['es', 'en'] as const).map(l => <link rel="alternate" hreflang={l} href={new URL(localizedPath(l), site)} />)}
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
+    <link rel="preload" href="/models/tocadiscos-v2.glb" as="fetch" type="model/gltf-binary" crossorigin="anonymous" />
+    <title>{title}</title>
+  </head>
+  <body data-state="home" data-lang={language}>
+    <a class="skip" href="#main">{t('Saltar al contenido', 'Skip to content')}</a>
+    <div id="stage" aria-hidden="true"></div>
+    <div class="tex tex-paper" aria-hidden="true"></div>
+    <div class="tex tex-ink" aria-hidden="true"></div>
+
+    <header class="bar">
+      <a class="sig" href={localizedPath(language)} aria-label="Jorge Pindado"><span class="hand" style="--src:url(/brand/letra/firma.svg)"></span></a>
+      <p class="role">{t('Diseño gráfico · Dirección de arte · Madrid', 'Graphic design · Art direction · Madrid')}</p>
+      <a class="lang" href={localizedPath(other)} hreflang={other} lang={other} aria-label={t('View in English', 'Ver en español')}>{other.toUpperCase()}</a>
+    </header>
+
+    <main id="main">
+      <h1 class="home-title">{t('Ideas en forma', 'Ideas in form')}</h1>
+      <p class="home-hint" data-hint>{t('Elige un disco', 'Pick a record')}</p>
+      <div class="cases">
+        {withRatios.map((c, i) => (
+          <article class="case" id={c.code} data-index={i - 1} hidden aria-labelledby={`${c.code}-h`}>
+            <header class="case-head">
+              <span class="hand code" style={`--src:url(/brand/letra/${c.code}.svg)`} role="img" aria-label={c.code}></span>
+              <h2 id={`${c.code}-h`}>{c.title}</h2>
+              <p class="lede">{c.subtitle}</p>
+              <p class="meta">{[c.context, ...c.scope].filter(Boolean).join(' / ')}</p>
+            </header>
+            {c.copy.map(block => (
+              <section class="copy reveal">
+                {block.label && <h3>{block.label}</h3>}
+                <p>{block.text}</p>
+              </section>
+            ))}
+            {c.sections.map(s => (
+              <section class="chapter">
+                {s.title && <h3 class="chapter-title reveal">{s.title}</h3>}
+                {s.text && <p class="chapter-text reveal">{s.text}</p>}
+                {s.pieces.map(p => (
+                  <figure class="piece reveal" style={`--ratio:${p.ratio}`}>
+                    {p.kind === 'video'
+                      ? <video muted loop playsinline preload="none" poster={p.poster} aria-label={p.alt}><source src={p.src} type="video/mp4" /></video>
+                      : <img src={p.src} alt={p.alt} loading="lazy" decoding="async" />}
+                    <figcaption>{p.caption}</figcaption>
+                  </figure>
+                ))}
+              </section>
+            ))}
+            {i > 0 && <p class="end reveal">{t('Fin de la cara A.', 'End of side A.')}</p>}
+          </article>
+        ))}
+      </div>
+    </main>
+
+    <nav class="shelf" aria-label={t('Discos', 'Records')}>
+      <ul>
+        {withRatios.map((c, i) => (
+          <li><button type="button" data-open={i - 1} aria-pressed="false"><span class="mono">{c.code}</span> {c.title}</button></li>
+        ))}
+      </ul>
+    </nav>
+    <button class="back" type="button" hidden>← {t('Colección', 'Collection')}</button>
+    <div class="tag mono" aria-hidden="true"></div>
+    <noscript><style>.cases{display:block!important}.case{display:block!important}.shelf,#stage{display:none}body{overflow:auto!important}</style></noscript>
+    <script>
+      import '../scripts/stage';
+    </script>
+  </body>
+</html>
