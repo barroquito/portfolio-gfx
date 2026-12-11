@@ -29,15 +29,10 @@ export function stageCases(language: Language): StageCase[] {
     intro: t('Contexto', 'Context'), challenge: t('Reto', 'Challenge'), approach: t('Enfoque', 'Approach'), contribution: t('Mi parte', 'My part'),
   };
   // Jorge executed pieces for Mandala Group's brands, interpreting each brand's language; the concept was not his.
-  // Only BULK (his degree project) keeps its first-person challenge/approach.
-  const role = {
-    exec: t('Ejecuté piezas digitales y físicas interpretando el lenguaje visual de la marca.', 'I produced digital and physical pieces, interpreting the brand’s visual language.'),
-    'li-onna': t('Llevo la comunicación semanal de Li-Onna y diseñé sus piezas de evento e impresas: el sello del aniversario, los logotipos de la cata y del ronqueo, menús, tarjetas y portacuentas. Cada una interpreta el lenguaje visual del restaurante.', 'I run Li-Onna’s weekly social content and designed its event and print pieces: the anniversary stamp, the sake tasting and tuna-carving logos, menus, cards and bill holders. Each one interprets the restaurant’s visual language.'),
-    'one-more': t('Desarrollé íntegramente el brandbook de One More, del concepto al logotipo, la paleta y el tono, y diseño su comunicación digital e impresa: vouchers, menús, stickers, el PVC del baño y campañas como Halloween o Navidad.', 'I developed the One More brand book in full, from concept to logo, palette and voice, and I design its digital and print communication: vouchers, menus, stickers, the bathroom PVC sign and campaigns such as Halloween and Christmas.'),
-  } as Record<string, string>;
+  // Brand context lives in intro; what he did lives in contribution. Only BULK (his degree project) keeps challenge/approach.
   const copyOf = (p: Project) => (p.slug === 'bulk' ? (['intro', 'challenge', 'approach', 'contribution'] as const) : (['intro'] as const))
     .filter(k => p[k]).map(k => ({ label: labels[k], text: p[k] }))
-    .concat(p.slug === 'bulk' ? [] : [{ label: labels.contribution, text: role[p.slug] ?? role.exec }]);
+    .concat(p.slug === 'bulk' ? [] : [{ label: labels.contribution, text: p.contribution }]);
   const single = (code: string, slug: string): StageCase => {
     const p = get(slug);
     return { code, title: p.title, subtitle: p.subtitle, context: p.context, scope: p.scope, copy: copyOf(p), sections: [{ title: '', pieces: pieces(p, false) }] };
@@ -66,7 +61,7 @@ export function stageCases(language: Language): StageCase[] {
     subtitle: t('Tres locales, tres noches distintas.', 'Three venues, three different nights.'),
     scope: [t('Dirección de arte', 'Art direction'), t('Piezas animadas', 'Motion'), t('Impresos', 'Print')],
     copy: [],
-    sections: night.map(p => ({ title: p.title, text: `${p.intro} ${role.exec}`, pieces: pieces(p, false) })),
+    sections: night.map(p => ({ title: p.title, text: `${p.intro} ${p.contribution}`, pieces: pieces(p, false) })),
   };
   const about = get('sobre-mi');
   const aboutCase: StageCase = {
