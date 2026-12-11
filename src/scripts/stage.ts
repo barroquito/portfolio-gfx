@@ -17,6 +17,40 @@ let scene: TurntableScene | null = null;
 let open = -2; // -2 = collection, -1 = About me (JP-000), 0..4 = sleeves
 let triggers: ScrollTrigger[] = [];
 let glitchAt = 0;
+
+// JP-006: the visitor's own mp3. The file never leaves the browser (object URL), nothing is uploaded or stored.
+const audio = new Audio();
+const own = $('[data-own]');
+const ownInput = own.querySelector<HTMLInputElement>('input[type=file]')!;
+const ownDeck = own.querySelector<HTMLElement>('.deck')!;
+const ownPlay = own.querySelector<HTMLButtonElement>('.play')!;
+const ownName = own.querySelector<HTMLElement>('.name')!;
+const ownSeek = own.querySelector<HTMLInputElement>('.seek')!;
+const ownErr = own.querySelector<HTMLElement>('.err')!;
+let ownUrl = '';
+const sync = () => { ownPlay.textContent = audio.paused ? '▶' : '❚❚'; scene?.setSpinning(!audio.paused); };
+audio.addEventListener('play', sync);
+audio.addEventListener('pause', sync);
+audio.addEventListener('ended', sync);
+audio.addEventListener('timeupdate', () => { if (audio.duration) ownSeek.value = String(Math.round((audio.currentTime / audio.duration) * 1000)); });
+ownSeek.addEventListener('input', () => { if (audio.duration) audio.currentTime = (Number(ownSeek.value) / 1000) * audio.duration; });
+ownPlay.addEventListener('click', () => (audio.paused ? audio.play() : audio.pause()));
+audio.addEventListener('error', () => { ownErr.hidden = false; ownDeck.hidden = true; });
+async function loadOwn(file: File | undefined) {
+  if (!file || !file.type.startsWith('audio/')) { ownErr.hidden = !file ? true : false; return; }
+  ownErr.hidden = true;
+  if (ownUrl) URL.revokeObjectURL(ownUrl);
+  ownUrl = URL.createObjectURL(file);
+  audio.src = ownUrl;
+  ownName.textContent = file.name.replace(/\.[^.]+$/, '');
+  ownDeck.hidden = false;
+  await openCase(5);
+  audio.play().catch(() => {}); // a drop or a file pick counts as the user gesture
+}
+ownInput.addEventListener('change', () => loadOwn(ownInput.files?.[0]));
+addEventListener('dragover', e => { e.preventDefault(); body.classList.add('dragging'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) body.classList.remove('dragging'); });
+addEventListener('drop', e => { e.preventDefault(); body.classList.remove('dragging'); loadOwn(e.dataTransfer?.files[0]); });
 let introDone: Promise<unknown> = Promise.resolve();
 
 // Rare, short printing fault on the heading: red plate slips for 140 ms.
@@ -56,6 +90,7 @@ async function openCase(index: number) {
   await introDone; // select() ignores calls while the arc is still unfolding
   if (open === index) return;
   const first = open === -2;
+  if (index !== 5) audio.pause(); // another record replaces the visitor's song
   open = index;
   history.replaceState(null, '', index < 0 ? '#JP-000' : `#JP-00${index + 1}`);
   shelf.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.open) === index)));
@@ -115,5 +150,5 @@ try {
   body.classList.add('no-gl', 'ready', 'loaded');
 }
 
-const hash = location.hash.match(/^#JP-00([0-5])$/);
+const hash = location.hash.match(/^#JP-00([0-6])$/);
 if (hash) openCase(Number(hash[1]) - 1);

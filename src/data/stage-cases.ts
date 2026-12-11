@@ -28,8 +28,16 @@ export function stageCases(language: Language): StageCase[] {
   const labels = {
     intro: t('Contexto', 'Context'), challenge: t('Reto', 'Challenge'), approach: t('Enfoque', 'Approach'), contribution: t('Mi parte', 'My part'),
   };
-  const copyOf = (p: Project) => (['intro', 'challenge', 'approach', 'contribution'] as const)
-    .filter(k => p[k]).map(k => ({ label: labels[k], text: p[k] }));
+  // Jorge executed pieces for Mandala Group's brands, interpreting each brand's language; the concept was not his.
+  // Only BULK (his degree project) keeps its first-person challenge/approach.
+  const role = {
+    exec: t('Ejecuté piezas digitales y físicas interpretando el lenguaje visual de la marca.', 'I produced digital and physical pieces, interpreting the brand’s visual language.'),
+    'li-onna': t('Ejecuté las piezas digitales e impresas de Li-Onna: impresos de mesa, aniversario y cata de sake. Cada una interpreta el lenguaje visual del restaurante.', 'I produced Li-Onna’s digital and printed pieces: table print, anniversary and the sake tasting. Each one interprets the restaurant’s visual language.'),
+    'one-more': t('Ejecuté piezas digitales y físicas para One More, como los vouchers y el PVC del baño, interpretando el lenguaje visual de la marca.', 'I produced digital and physical pieces for One More, such as the vouchers and the bathroom PVC, interpreting the brand’s visual language.'),
+  } as Record<string, string>;
+  const copyOf = (p: Project) => (p.slug === 'bulk' ? (['intro', 'challenge', 'approach', 'contribution'] as const) : (['intro'] as const))
+    .filter(k => p[k]).map(k => ({ label: labels[k], text: p[k] }))
+    .concat(p.slug === 'bulk' ? [] : [{ label: labels.contribution, text: role[p.slug] ?? role.exec }]);
   const single = (code: string, slug: string): StageCase => {
     const p = get(slug);
     return { code, title: p.title, subtitle: p.subtitle, context: p.context, scope: p.scope, copy: copyOf(p), sections: [{ title: '', pieces: pieces(p, false) }] };
@@ -44,8 +52,8 @@ export function stageCases(language: Language): StageCase[] {
       'Durante la semana de la Fórmula 1 tres locales del grupo cambiaron de piel. Cada marca respondió al evento con su propio lenguaje en lugar de uniformarse.',
       'During Formula 1 week three of the group’s venues changed skin. Each brand answered the event in its own language instead of falling into line.') },
     { label: labels.contribution, text: t(
-      'Diseñé todas las piezas: cartel, mapa, pulsera, camiseta y fotomatón para Houdinni, logo y portacuentas para Li-Onna, mono y polo para Sala de Despecho.',
-      'I designed every piece: poster, map, wristband, T-shirt and photobooth for Houdinni, logo and bill holder for Li-Onna, overalls and polo for Sala de Despecho.') }],
+      'Ejecuté las piezas digitales y físicas: cartel, mapa, pulsera, camiseta y fotomatón para Houdinni, logo y portacuentas para Li-Onna, mono y polo para Sala de Despecho. Cada una interpreta el lenguaje visual de su marca.',
+      'I produced the digital and physical pieces: poster, map, wristband, T-shirt and photobooth for Houdinni, logo and bill holder for Li-Onna, overalls and polo for Sala de Despecho. Each one interprets its brand’s visual language.') }],
     sections: [
       { title: 'Houdinni', pieces: pieces(brands[0], true) },
       { title: 'Li-Onna', pieces: pieces(brands[2], true) },
@@ -58,12 +66,15 @@ export function stageCases(language: Language): StageCase[] {
     subtitle: t('Tres locales, tres noches distintas.', 'Three venues, three different nights.'),
     scope: [t('Dirección de arte', 'Art direction'), t('Piezas animadas', 'Motion'), t('Impresos', 'Print')],
     copy: [],
-    sections: night.map(p => ({ title: p.title, text: [p.intro, p.contribution].filter(Boolean).join(' '), pieces: pieces(p, false) })),
+    sections: night.map(p => ({ title: p.title, text: `${p.intro} ${role.exec}`, pieces: pieces(p, false) })),
   };
   const about = get('sobre-mi');
   const aboutCase: StageCase = {
     code: 'JP-000', title: about.title, subtitle: about.subtitle, context: about.context, scope: [],
     copy: [{ label: '', text: about.intro }, ...(about.story ?? []).map(s => ({ label: s.title, text: s.text }))], sections: [],
   };
-  return [aboutCase, single('JP-001', 'li-onna'), f1, single('JP-003', 'one-more'), noche, single('JP-005', 'bulk')];
+  const own: StageCase = {
+    code: 'JP-006', title: t('Tu disco', 'Your record'), subtitle: '', context: t('Pon tu música', 'Play your own music'), scope: [], copy: [], sections: [],
+  };
+  return [aboutCase, single('JP-001', 'li-onna'), f1, single('JP-003', 'one-more'), noche, single('JP-005', 'bulk'), own];
 }
