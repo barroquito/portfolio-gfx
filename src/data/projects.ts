@@ -32,7 +32,7 @@ export const projects: Project[] = [
   "original": false,
   "intro": "Li-Onna es un restaurante japonés con alma latina. Llevo su comunicación de cada semana, con carruseles, stories, reels y mailings, y los momentos especiales del año: las Daruma Nights, el segundo aniversario, una cata de sake y un ronqueo de atún.",
   "challenge": "Cada ocasión necesitaba su propio carácter y una relación reconocible con la identidad del restaurante.",
-  "approach": "Los impresos habituales, la tarjeta regalo y el aniversario comparten papel claro, azul e ilustración de línea fina. El sello del aniversario resume los dos años en una sola cifra. Para la cata y el ronqueo usé un rojo y un motivo propios sin salir del tono editorial de Li-Onna.",
+  "approach": "Los impresos habituales, la tarjeta regalo y el aniversario comparten papel claro, azul e ilustración de línea fina. El sello del aniversario es un 2. Para la cata y el ronqueo usé un rojo y un motivo propios sin salir del tono editorial de Li-Onna.",
   "contribution": "Diseñé el logotipo de la cata y el del ronqueo, el sello del aniversario y las piezas digitales e impresas de Li-Onna: menús, tarjetas, portacuentas y posavasos.",
   "gallery": [
 {
@@ -88,7 +88,7 @@ export const projects: Project[] = [
   "cover": "/images/record-covers/one-more.webp",
   "theme": "one-more",
   "original": false,
-  "intro": "One More es la evolución de Fenómeno. La música de los 2000 dio el punto de partida para construir la identidad de una nueva noche, y desde septiembre llevo también su comunicación.",
+  "intro": "One More es la evolución de Fenómeno. La música de los 2000 fue el punto de partida de la identidad de esta nueva noche, y desde septiembre llevo también su comunicación.",
   "challenge": "El cambio de nombre necesitaba un lenguaje que tuviera relación con lo que suena en el local y funcionara en soportes físicos y digitales.",
   "approach": "El brandbook parte de la cultura pop de los 2000 y de su lado más táctil: CDs, stickers, recortes de revista. Define tres perfiles de público, frases propias como “One more never hurt”, un logotipo en positivo y negativo, un destello como isotipo y una paleta de azul, amarillo, rojo, rosa y verde. Después lo llevé a vouchers, menús, stickers, a un PVC compartido con Sala de Despecho y a campañas como Halloween o Navidad.",
   "contribution": "Desarrollé íntegramente el brandbook de One More, del concepto a las aplicaciones, y diseño su comunicación digital e impresa.",
@@ -231,9 +231,9 @@ export const projects: Project[] = [
   "cover": "/images/record-covers/sala-de-despecho.webp",
   "theme": "sdd",
   "original": false,
-  "intro": "Sala de Despecho lleva el humor y el desamor a la barra, en Madrid, en un pop-up de verano en Marbella y en Barcelona. Es la marca del grupo con más contenido semanal: carruseles de fiesta casi a diario, historias y mailings, además de vinilos, abanicos y vales para el local.",
+  "intro": "Sala de Despecho lleva el humor y el desamor a la barra, en Madrid, en un pop-up de verano en Marbella y en Barcelona. Es la marca del grupo con más contenido semanal: carruseles de fiesta casi a diario, stories y mailings, además de vinilos, abanicos y vales para el local.",
   "challenge": "Cada pieza tenía que sonar a despecho, también cuando incluía a una marca invitada como Maestro Dobel.",
-  "approach": "El abanico resume el tono de la marca en una frase de cantina. La portada del menú Dobel usa verde menta, tipografía cálida y una botella central. Las prendas de la campaña de carreras se muestran en F1 Week.",
+  "approach": "El abanico lleva una frase de cantina con el tono de la marca. La portada del menú Dobel usa verde menta, tipografía cálida y una botella central. Las prendas de la campaña de carreras se muestran en F1 Week.",
   "contribution": "Diseñé el abanico, la portada del menú Dobel y las piezas de Sala de Despecho que se muestran en F1 Week.",
   "gallery": [
 {
