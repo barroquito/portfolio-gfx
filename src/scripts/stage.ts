@@ -17,6 +17,7 @@ let scene: TurntableScene | null = null;
 let open = -2; // -2 = collection, -1 = About me (JP-000), 0..4 = sleeves
 let triggers: ScrollTrigger[] = [];
 let glitchAt = 0;
+let introDone: Promise<unknown> = Promise.resolve();
 
 // Rare, short printing fault on the heading: red plate slips for 140 ms.
 function glitch(el: Element) {
