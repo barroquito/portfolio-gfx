@@ -35,7 +35,6 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
   .replace(/<\?xml[\s\S]*?\?>|<!DOCTYPE[\s\S]*?>|<metadata>[\s\S]*?<\/metadata>/g, '')
   .replace(/<defs>[\s\S]*?<\/defs>/g, '').replace(/\sclip-path="[^"]*"/g, '') // duplicate clipPath ids hide the second copy
   .replace(/(<svg[^>]*?)\swidth="[^"]*"/, '$1').replace(/(<svg[^>]*?)\sheight="[^"]*"/, '$1');
-const own = t('Arrastra aquí un mp3, o elige un archivo', 'Drop an mp3 here, or pick a file');
 ---
 <!doctype html>
 <html lang={language}>
@@ -73,17 +72,6 @@ const own = t('Arrastra aquí un mp3, o elige un archivo', 'Drop an mp3 here, or
               <h2 id={`${c.code}-h`}>{c.title}</h2>
               <p class="meta">{[c.context, ...c.scope].filter(Boolean).join(' / ')}</p>
             </header>
-            {c.code === 'JP-006' && (
-              <section class="own reveal" data-own>
-                <label class="drop" for="own-file"><span class="mono">{t('Tu canción', 'Your song')}</span><strong>{own}</strong><small>{t('El archivo se queda en tu navegador, no se sube a ningún sitio.', 'The file stays in your browser; nothing is uploaded.')}</small></label>
-                <input id="own-file" type="file" accept="audio/*" />
-                <div class="deck" hidden>
-                  <button type="button" class="play" aria-label={t('Reproducir o pausar', 'Play or pause')}>▶</button>
-                  <div class="now"><span class="name mono"></span><input class="seek" type="range" min="0" max="1000" value="0" aria-label={t('Posición', 'Position')} /></div>
-                </div>
-                <p class="err" role="alert" hidden>{t('No he podido leer ese archivo como audio.', 'That file could not be read as audio.')}</p>
-              </section>
-            )}
             {c.copy.map(block => (
               <section class="copy reveal">
                 {block.label && <h3>{block.label}</h3>}

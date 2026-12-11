@@ -73,8 +73,5 @@ export function stageCases(language: Language): StageCase[] {
     code: 'JP-000', title: about.title, subtitle: about.subtitle, context: about.context, scope: [],
     copy: [{ label: '', text: about.intro }, ...(about.story ?? []).map(s => ({ label: s.title, text: s.text }))], sections: [],
   };
-  const own: StageCase = {
-    code: 'JP-006', title: t('Tu disco', 'Your record'), subtitle: '', context: t('Pon tu música', 'Play your own music'), scope: [], copy: [], sections: [],
-  };
-  return [aboutCase, single('JP-001', 'li-onna'), f1, single('JP-003', 'one-more'), noche, single('JP-005', 'bulk'), own];
+  return [aboutCase, single('JP-001', 'li-onna'), f1, single('JP-003', 'one-more'), noche, single('JP-005', 'bulk')];
 }

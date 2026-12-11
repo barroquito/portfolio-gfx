@@ -16,8 +16,6 @@ export type TurntableScene = {
   hover: (index: number | null) => void;
   /** Record of sleeve `index` (-1 = JP-000, the record that starts on the platter) goes onto it; the deck docks right and starts playing. */
   select: (index: number) => Promise<void>;
-  /** Platter spin follows the user's own song: on while it plays, off when paused. */
-  setSpinning: (on: boolean) => void;
   /** Back to the centred deck and the arc; the record stays on the platter. */
   close: () => Promise<void>;
   /** Scroll progress of the open case (0..1): scrubs the platter on top of its 33⅓ rpm. */
@@ -26,7 +24,7 @@ export type TurntableScene = {
 };
 
 const MODEL = '/models/tocadiscos-v2.glb';
-const CODES = ['JP-001', 'JP-002', 'JP-003', 'JP-004', 'JP-005', 'JP-006']; // JP-006 = the visitor's own record, no art in the glb
+const CODES = ['JP-001', 'JP-002', 'JP-003', 'JP-004', 'JP-005'];
 const RPM33 = (33.333 / 60) * Math.PI * 2;
 const LEAD_IN = 0.146; // stylus radius on a 12" record, metres
 
@@ -100,12 +98,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     return g;
   }));
 
-  // JP-006 reuses the JP-005 sleeve mesh with a blank bone face: "your record".
-  const blank = need('SLEEVE_JP-005').clone();
-  blank.name = 'SLEEVE_JP-006';
-  (blank as THREE.Mesh).material = new THREE.MeshStandardMaterial({ map: blankSleeveTexture(), roughness: 0.85 });
-  root.add(blank);
-  const sleeves = CODES.map(code => (code === 'JP-006' ? blank : need(`SLEEVE_${code}`)));
+  const sleeves = CODES.map(code => need(`SLEEVE_${code}`));
   const crate = new THREE.Group();
   scene.add(crate);
   sleeves.forEach(s => crate.attach(s));
@@ -116,9 +109,9 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     p: new THREE.Vector3(-0.42, 0.002 + i * 0.0036, 0.06), r: new THREE.Euler(0, 0.12 * Math.sin(i * 2.3), 0, 'YXZ'),
   });
   const arcAt = (i: number) => {
-    const a = THREE.MathUtils.degToRad((i - (sleeves.length - 1) / 2) * 27); // 27° at r 0.68 leaves 0.32 m of chord for a 0.31 m sleeve
+    const a = THREE.MathUtils.degToRad((i - (sleeves.length - 1) / 2) * 32); // 32° at r 0.6 leaves 0.32 m of chord for a 0.31 m sleeve
     const lean = THREE.MathUtils.degToRad(68); // leaning back like records propped in a crate
-    return { p: new THREE.Vector3(Math.sin(a) * 0.68 - 0.05, Math.sin(lean) * 0.157, -Math.cos(a) * 0.68 - 0.02),
+    return { p: new THREE.Vector3(Math.sin(a) * 0.6 - 0.05, Math.sin(lean) * 0.157, -Math.cos(a) * 0.6 - 0.02),
       r: new THREE.Euler(lean, -a, 0, 'YXZ') };
   };
   // While a record plays the collection slides out of frame, leaving the left half to the case.
@@ -151,7 +144,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // keep ~0.95 m of table in frame on wide screens, more distance when narrow
-    const dist = 2.2 / Math.min(1, camera.aspect / 1.3);
+    const dist = 1.95 / Math.min(1, camera.aspect / 1.3);
     camera.position.set(0.18, 0.62, 0.95).normalize().multiplyScalar(dist).add(target);
     camera.lookAt(target);
     camera.setViewOffset(w, h, -w * 0.24 * dock, -h * 0.07, w, h); // drops the scene below the header logo
@@ -266,7 +259,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       t.add(() => { setDock(1); toLayout(awayAt, 0.04, 0.7); }, D(0.4));
       t.add(() => { platter.attach(next); });
       t.to(arm.rotation, { y: playAngle, duration: D(0.8), ease: 'power2.inOut' });
-      t.add(() => { playing = !reduced && slot !== 5; }); // JP-006 spins when the visitor's song does
+      t.add(() => { playing = !reduced; });
       await t;
       current = next;
       currentIndex = slot;
@@ -280,8 +273,6 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       await Promise.all([setDock(0), toLayout(arcAt, 0.05, 0.9)]);
       busy = false;
     },
-
-    setSpinning(on) { playing = on && !reduced; invalidate(); },
 
     scroll(progress) { scrub = progress * Math.PI * 4; invalidate(); },
 
@@ -340,36 +331,6 @@ function circularAnisotropy(size: number) {
 }
 
 /** Bone label with Jorge's traced handwriting (public/brand/letra). */
-function blankSleeveTexture() {
-  const size = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#ECE8DF';
-  ctx.fillRect(0, 0, size, size);
-  ctx.strokeStyle = '#141312';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([14, 10]);
-  ctx.strokeRect(36, 36, size - 72, size - 72);
-  ctx.setLineDash([]);
-  plus(ctx, size / 2, size / 2, 80, 11); // no text: the sleeve UVs are turned a quarter, a plus reads either way
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.flipY = false; // glTF sleeve UVs are top-down
-  tex.anisotropy = 4;
-  return tex;
-}
-
-function plus(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, w: number) {
-  ctx.strokeStyle = '#E0391F';
-  ctx.lineWidth = w;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(x - r, y + 2); ctx.lineTo(x + r, y - 3);
-  ctx.moveTo(x - 2, y - r); ctx.lineTo(x + 3, y + r);
-  ctx.stroke();
-}
-
 async function labelTexture(code: string) {
   const size = 512;
   const c = document.createElement('canvas');
@@ -381,12 +342,6 @@ async function labelTexture(code: string) {
   ctx.beginPath();
   ctx.arc(size / 2, size / 2, size * 0.036, 0, Math.PI * 2); // spindle hole shadow
   ctx.fill();
-  if (code === 'JP-006') { // no handwriting for it: a red plus on the label
-    plus(ctx, size / 2, size * 0.62, 38, 8);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }
   const img = new Image();
   img.src = `/brand/letra/${code}.svg`;
   await img.decode();

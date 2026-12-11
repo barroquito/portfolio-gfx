@@ -104,19 +104,3 @@ body[data-state='case']::after { inset: auto 0 0 0; height: 5rem; z-index: 9; ba
 .loaded .loader { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .loader .hand { clip-path: none; animation: none; } }
 
-/* JP-006: bring your own record */
-.own { max-width: 34rem; margin-bottom: 3rem; }
-.own input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.drop { display: grid; gap: .5rem; padding: 2.5rem 1.5rem; border: 2px dashed var(--ink); cursor: pointer; transition: background .2s; }
-.drop strong { font: 400 clamp(1.8rem, 3vw, 2.6rem)/.95 Anton, sans-serif; text-transform: uppercase; }
-.drop small { color: var(--mute); }
-.drop:hover, .dragging .drop, input:focus-visible + .drop { background: #e2ddd0; }
-.own .deck { display: flex; align-items: center; gap: 1rem; margin-top: 1.25rem; }
-.own .deck[hidden] { display: none; }
-.play { width: 56px; height: 56px; flex: none; border-radius: 50%; border: 0; background: var(--ink); color: var(--paper); font-size: 18px; }
-.play:hover { background: var(--red); }
-.now { flex: 1; min-width: 0; display: grid; gap: .5rem; }
-.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.seek { width: 100%; accent-color: var(--red); }
-.err { color: var(--red); font: 12px var(--mono); }
-body.dragging::before { content: ''; position: fixed; inset: .75rem; border: 2px dashed var(--red); z-index: 30; pointer-events: none; }
