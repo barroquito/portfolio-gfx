@@ -1,0 +1,139 @@
+// Home controller: turntable scene + case panel revealed by scroll. One page, no navigation.
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { createTurntableScene, type TurntableScene } from './turntable-scene';
+
+gsap.registerPlugin(ScrollTrigger);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const body = document.body;
+const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const cases = [...document.querySelectorAll<HTMLElement>('.case')]; // 0 = JP-000
+const shelf = [...document.querySelectorAll<HTMLButtonElement>('.shelf [data-open]')];
+const back = $<HTMLButtonElement>('.back');
+const tag = $('.tag');
+const stage = $('#stage');
+// nothing behind the loading screen should take focus
+document.querySelectorAll('.bar, .shelf').forEach(el => el.setAttribute('inert', ''));
+
+let scene: TurntableScene | null = null;
+let triggers: ScrollTrigger[] = [];
+let glitchAt = 0;
+let introDone: Promise<unknown> = Promise.resolve();
+
+// Rare, short printing fault on the heading: red plate slips for 140 ms.
+function glitch(el: Element) {
+  const now = performance.now();
+  if (reduced || now - glitchAt < 2500) return;
+  glitchAt = now;
+  el.classList.add('glitch');
+  setTimeout(() => el.classList.remove('glitch'), 140);
+}
+
+function mountCase(article: HTMLElement) {
+  triggers.forEach(t => t.kill());
+  triggers = [];
+  article.querySelectorAll<HTMLElement>('.reveal').forEach(el => {
+    if (reduced) return el.classList.add('in');
+    triggers.push(ScrollTrigger.create({
+      trigger: el, start: 'top 88%', once: true,
+      onEnter: () => { el.classList.add('in'); if (el.matches('.chapter-title, .piece')) glitch(el); },
+    }));
+  });
+  // video plays only on screen
+  article.querySelectorAll('video').forEach(v => triggers.push(ScrollTrigger.create({
+    trigger: v, start: 'top bottom', end: 'bottom top',
+    onToggle: s => (s.isActive && !reduced ? v.play().catch(() => {}) : v.pause()),
+  })));
+  // fast scrolling can trip a print-fault glitch on the heading
+  triggers.push(ScrollTrigger.create({
+    trigger: article, start: 'top top', end: 'bottom bottom',
+    onUpdate: s => {
+      if (Math.abs(s.getVelocity()) > 2200) glitch(article.querySelector('h2')!);
+    },
+  }));
+}
+
+// Navigation: the DOM follows the latest request at once; the scene catches up one step at a time,
+// so a fast double click or Escape mid-animation can never leave panel and platter out of step.
+let want = -2; // what the page shows: -2 collection, -1 About me, 0..4 sleeves
+let synced = -2; // what the scene last finished showing
+let pumping = false;
+
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  try {
+    await introDone; // select() and close() ignore calls while the arc is still unfolding
+    while (scene && synced !== want) {
+      const goal = want;
+      if (goal === -2) await scene.close(); else await scene.select(goal);
+      synced = goal;
+    }
+  } finally { pumping = false; }
+}
+
+const hashOf = (i: number) => (i === -2 ? location.pathname + location.search : `#JP-00${i + 1}`);
+// null = a hash that is not ours (#main from the skip link, anything typed by hand)
+const fromHash = (): number | null => (location.hash ? (location.hash.match(/^#JP-00([0-5])$/) ? Number(location.hash[6]) - 1 : null) : -2);
+
+function go(target: number, push = true) {
+  if (target === want) return;
+  const from = want;
+  want = target;
+  if (push) history.pushState(null, '', hashOf(target));
+  tag.classList.remove('on');
+  triggers.forEach(t => t.kill());
+  triggers = [];
+  shelf.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.open) === target)));
+  cases.forEach((c, i) => (c.hidden = i !== target + 1));
+  scrollTo(0, 0);
+  if (target === -2) {
+    body.dataset.state = 'home';
+    back.hidden = true;
+    shelf[from + 1]?.focus({ preventScroll: true }); // back to the button that opened it
+  } else {
+    const article = cases[target + 1];
+    article.querySelectorAll('.reveal.in').forEach(el => el.classList.remove('in'));
+    body.dataset.state = 'case';
+    back.hidden = false;
+    ScrollTrigger.refresh();
+    mountCase(article);
+    article.focus({ preventScroll: true });
+  }
+  pump();
+}
+
+shelf.forEach(b => b.addEventListener('click', () => go(Number(b.dataset.open))));
+back.addEventListener('click', () => go(-2));
+addEventListener('keydown', e => { if (e.key === 'Escape') go(-2); });
+addEventListener('popstate', () => { const t = fromHash(); if (t !== null) go(t, false); });
+cases.forEach(c => (c.tabIndex = -1));
+
+try {
+  const minLoad = new Promise(r => setTimeout(r, reduced ? 0 : 1400)); // let the mark finish inking
+  const [made] = await Promise.all([createTurntableScene(stage), minLoad]);
+  scene = made;
+  const sc = scene;
+  body.classList.add('loaded', 'ready');
+  document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
+  introDone = new Promise(r => setTimeout(r, reduced ? 0 : 500)).then(() => sc.intro());
+  stage.addEventListener('pointermove', e => {
+    if (body.dataset.state !== 'home') return;
+    const i = sc.pick(e.clientX, e.clientY);
+    sc.hover(i);
+    stage.style.cursor = i === null ? '' : 'pointer';
+    tag.textContent = i === null ? '' : shelf[i + 1].textContent;
+    tag.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
+    tag.classList.toggle('on', i !== null);
+  });
+  stage.addEventListener('pointerleave', () => tag.classList.remove('on'));
+  stage.addEventListener('click', e => { const i = sc.pick(e.clientX, e.clientY); if (i !== null && body.dataset.state === 'home') go(i); });
+  addEventListener('scroll', () => sc.scroll(scrollY / innerHeight), { passive: true });
+} catch (err) {
+  console.warn('WebGL unavailable, using the record list instead', err);
+  body.classList.add('no-gl', 'ready', 'loaded');
+  document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
+}
+
+const first = fromHash();
+if (first !== null && first !== -2) go(first, false);

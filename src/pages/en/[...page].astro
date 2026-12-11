@@ -1,6 +1,6 @@
 ---
 import { projects } from '../../data/projects';
-import Home from '../../views/Home.astro';
+import Stage from '../../views/Stage.astro';
 import Projects from '../../views/Projects.astro';
 import Project from '../../views/Project.astro';
 
@@ -13,4 +13,4 @@ export function getStaticPaths() {
 }
 const { project } = Astro.props;
 ---
-{project ? <Project language="en" project={project} /> : Astro.params.page ? <Projects language="en" /> : <Home language="en" />}
+{project ? <Project language="en" project={project} /> : Astro.params.page ? <Projects language="en" /> : <Stage language="en" />}
