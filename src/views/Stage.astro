@@ -3,6 +3,7 @@
 import sharp from 'sharp';
 import path from 'node:path';
 import '@fontsource-variable/inter';
+import '@fontsource/anton/latin-400.css';
 import '../styles/stage.css';
 import { stageCases } from '../data/stage-cases';
 import { localize, localizedPath, type Language } from '../data/language';
@@ -46,10 +47,11 @@ const site = Astro.site!;
   </head>
   <body data-state="home" data-lang={language}>
     <a class="skip" href="#main">{t('Saltar al contenido', 'Skip to content')}</a>
+    <div class="loader" aria-hidden="true"><span class="hand" style="mask-image:url(/brand/jorge-mark.svg);-webkit-mask-image:url(/brand/jorge-mark.svg)"></span></div>
     <div id="stage" aria-hidden="true"></div>
 
     <header class="bar">
-      <a class="sig" href={localizedPath(language)} aria-label="Jorge Pindado"><span class="hand" style="--src:url(/brand/letra/firma.svg);mask-image:var(--src);-webkit-mask-image:var(--src)"></span></a>
+      <a class="sig" href={localizedPath(language)} aria-label="Jorge Pindado"><span class="hand" style="mask-image:url(/brand/jorge-mark.svg);-webkit-mask-image:url(/brand/jorge-mark.svg)"></span></a>
       <a class="lang" href={localizedPath(other)} hreflang={other} lang={other} aria-label={t('View in English', 'Ver en español')}>{other.toUpperCase()}</a>
     </header>
 
@@ -62,7 +64,6 @@ const site = Astro.site!;
             <header class="case-head">
               <span class="hand code" style={`mask-image:url(/brand/letra/${c.code}.svg);-webkit-mask-image:url(/brand/letra/${c.code}.svg)`} role="img" aria-label={c.code}></span>
               <h2 id={`${c.code}-h`}>{c.title}</h2>
-              <p class="lede">{c.subtitle}</p>
               <p class="meta">{[c.context, ...c.scope].filter(Boolean).join(' / ')}</p>
             </header>
             {c.copy.map(block => (

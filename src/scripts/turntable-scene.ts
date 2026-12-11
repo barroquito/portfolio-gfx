@@ -84,6 +84,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const restY = discCentre.y;
   const template = firstRecord.clone();
   const record0 = wrap(firstRecord);
+  record0.visible = false; // the deck starts empty; JP-000 comes out only when About me is picked
   root.add(record0);
   // Records for JP-001..005: same disc, label overlaid with Jorge's handwritten number.
   const records = await Promise.all(CODES.map(async code => {
@@ -186,8 +187,8 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     return t;
   }
 
-  let current: THREE.Object3D = record0;
-  let currentIndex: number | null = null; // null = JP-000 (no sleeve)
+  let current: THREE.Object3D | null = null; // nothing on the platter yet
+  let currentIndex: number | null | undefined; // undefined = empty, null = JP-000 (no sleeve)
   let hovered: number | null = null;
   let busy = true; // until the arc is out
 
@@ -237,11 +238,13 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       t.to(arm.rotation, { y: restAngle, duration: D(0.5), ease: 'power2.inOut' });
       const old = current;
       const oldIndex = currentIndex;
-      t.add(() => { crate.attach(old); playing = false; });
-      t.to(old.position, { y: '+=0.06', duration: D(0.35), ease: 'power2.out' });
-      const away = oldIndex === null ? new THREE.Vector3(-0.6, 0.25, -0.3) : sleeves[oldIndex].position.clone();
-      t.to(old.position, { x: away.x, y: away.y, z: away.z, duration: D(0.6), ease: 'power2.in' });
-      t.add(() => { old.visible = false; });
+      if (old) {
+        t.add(() => { crate.attach(old); playing = false; });
+        t.to(old.position, { y: '+=0.06', duration: D(0.35), ease: 'power2.out' });
+        const away = oldIndex === null ? new THREE.Vector3(-0.6, 0.25, -0.3) : sleeves[oldIndex!].position.clone();
+        t.to(old.position, { x: away.x, y: away.y, z: away.z, duration: D(0.6), ease: 'power2.in' });
+        t.add(() => { old.visible = false; });
+      }
       // 2. new record slides up out of its sleeve, flips flat and lands on the spindle
       t.add(() => {
         next.position.copy(sleeve.position);

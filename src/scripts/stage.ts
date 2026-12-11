@@ -92,9 +92,12 @@ addEventListener('keydown', e => { if (e.key === 'Escape') closeCase(); });
 cases.forEach(c => (c.tabIndex = -1));
 
 try {
-  scene = await createTurntableScene(stage);
+  const minLoad = new Promise(r => setTimeout(r, reduced ? 0 : 1400)); // let the mark finish inking
+  const [made] = await Promise.all([createTurntableScene(stage), minLoad]);
+  scene = made;
   const sc = scene;
-  introDone = sc.intro().then(() => body.classList.add('ready'));
+  body.classList.add('loaded', 'ready');
+  introDone = new Promise(r => setTimeout(r, reduced ? 0 : 500)).then(() => sc.intro());
   stage.addEventListener('pointermove', e => {
     if (body.dataset.state !== 'home') return;
     const i = sc.pick(e.clientX, e.clientY);
@@ -109,7 +112,7 @@ try {
   addEventListener('scroll', () => sc.scroll(scrollY / innerHeight), { passive: true });
 } catch (err) {
   console.warn('WebGL unavailable, using the record list instead', err);
-  body.classList.add('no-gl', 'ready');
+  body.classList.add('no-gl', 'ready', 'loaded');
 }
 
 const hash = location.hash.match(/^#JP-00([0-5])$/);
