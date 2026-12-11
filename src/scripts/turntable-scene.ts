@@ -44,6 +44,8 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
   const target = new THREE.Vector3(0, 0.11, -0.16);
 
+  // Cover art loads beside the model, at full quality: the GLB's ETC1S copy smears type and fine lines.
+  const covers = CODES.map(code => new THREE.TextureLoader().loadAsync(`/images/sleeves/${code}.webp`).catch(() => null)); // a failed cover keeps the GLB one
   const ktx2 = new KTX2Loader().setTranscoderPath('/vendor/basis/').detectSupport(renderer);
   const gltf = await new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL);
   ktx2.dispose();
@@ -99,11 +101,10 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   }));
 
   const sleeves = CODES.map(code => need(`SLEEVE_${code}`));
-  // Cover art is loaded at full resolution instead of the GLB's ETC1S copy, which smears type and fine lines.
-  const coverLoader = new THREE.TextureLoader();
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   await Promise.all(sleeves.map(async (s, i) => {
-    const tex = await coverLoader.loadAsync(`/images/sleeves/${CODES[i]}.webp`);
+    const tex = await covers[i];
+    if (!tex) return;
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.flipY = false; // glTF UV convention
     tex.anisotropy = maxAniso;
