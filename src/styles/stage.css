@@ -48,7 +48,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .back:hover { background: var(--red); }
 
 /* case: left half, scrolls with the page while the deck stays docked right */
-.cases { position: relative; z-index: 4; pointer-events: none; }
+.cases { pointer-events: none; } /* no stacking context: the text inside must blend with the page behind it */
 .case { width: min(44vw, 680px); margin-left: clamp(1rem, 3vw, 2.5rem); padding: 8rem 0 40vh; pointer-events: none; }
 .case > * { pointer-events: auto; }
 .case-head { margin-bottom: 4rem; }
@@ -71,8 +71,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* reveal: a wipe from the left, like a squeegee pulling ink across; text just inks in */
 .reveal { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
 .reveal.in { opacity: 1; transform: none; }
-.piece.reveal { opacity: 1; transform: none; clip-path: inset(0 100% 0 0); transition: clip-path .9s cubic-bezier(.65,0,.2,1); }
-.piece.reveal.in { clip-path: inset(0); }
+.piece.reveal { opacity: 1; transform: none; }
+.piece.reveal img, .piece.reveal video { clip-path: inset(0 100% 0 0); transition: clip-path .9s cubic-bezier(.65,0,.2,1), transform 1.1s cubic-bezier(.2,.7,.2,1), filter .9s .15s; }
+.piece.reveal.in img, .piece.reveal.in video { clip-path: inset(0); }
 .piece.reveal img, .piece.reveal video { transform: scale(1.06); filter: contrast(1.25) grayscale(.6); transition: transform 1.1s cubic-bezier(.2,.7,.2,1), filter .9s .15s; mix-blend-mode: multiply; }
 .piece.reveal.in img, .piece.reveal.in video { transform: none; filter: none; mix-blend-mode: normal; }
 
@@ -88,8 +89,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .piece.reveal, .piece.reveal img, .piece.reveal video { clip-path: none; transform: none; filter: none; mix-blend-mode: normal; }
 }
 
-[data-state='case'] .bar::before, body[data-state='case']::after { content: ''; position: fixed; inset: 0 0 auto 0; height: 6.5rem; z-index: -1; pointer-events: none; background: linear-gradient(var(--paper) 40%, transparent); }
-body[data-state='case']::after { inset: auto 0 0 0; height: 5rem; z-index: 9; background: linear-gradient(transparent, var(--paper) 70%); }
+body[data-state='case']::before, body[data-state='case']::after { content: ''; position: fixed; inset: 0 0 auto 0; height: 6.5rem; z-index: 90; pointer-events: none; background: linear-gradient(var(--paper) 40%, transparent); }
+body[data-state='case']::after { inset: auto 0 0 0; height: 5rem; z-index: 90; background: linear-gradient(transparent, var(--paper) 70%); }
 .shelf button { background: color-mix(in srgb, var(--paper) 80%, transparent); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -114,3 +115,21 @@ body[data-state='case']::after { inset: auto 0 0 0; height: 5rem; z-index: 9; ba
 .reach a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; border-bottom: 1px solid transparent; }
 .reach a:hover { border-color: currentColor; }
 [data-state='case'] .reach { visibility: hidden; } /* the back button takes this corner */
+
+/* All text: white, difference-blended, above everything. On the bone paper it reads as ink; over the deck and art it inverts. */
+.bar, .shelf, .back, .tag, .home-hint { color: #fff; mix-blend-mode: difference; z-index: 100; }
+.case-head, .copy, .chapter-title, .chapter-text, .piece figcaption, .end { position: relative; z-index: 100; color: #fff; mix-blend-mode: difference; }
+.piece img, .piece video { position: relative; z-index: 5; }
+.sig, .lang, .reach a, .code, .copy h3, .chapter-title { color: #fff; }
+.lang { border-color: #fff; }
+.lang:hover { background: #fff; color: #000; }
+.shelf button { background: transparent; color: #fff; }
+.shelf button .mono, .shelf button[aria-pressed='true'] .mono { color: inherit; opacity: .6; }
+.shelf button:hover, .shelf button[aria-pressed='true'] { border-color: #fff; }
+.shelf button[aria-pressed='true'] { background: #fff; color: #000; }
+.back, .tag { background: #fff; color: #000; }
+.back:hover { background: #fff; text-decoration: underline; }
+.chapter-title { border-top-color: #fff; }
+.meta, .piece figcaption, .end, .home-hint { color: #fff; opacity: .6; }
+.case h2.glitch { text-shadow: 3px 0 #fff, -2px 0 rgba(255,255,255,.5); }
+body:not(.loaded) :is(.bar, .shelf, .home-hint) { visibility: hidden; }
