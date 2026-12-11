@@ -207,7 +207,9 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
       // test the deck too, so a sleeve hidden behind it is not picked through it
-      const hit = raycaster.intersectObjects([...sleeves, root], true)[0];
+      // Raycaster ignores `visible`: the hidden dust cover and the shadow plane would swallow the sleeves behind them
+      const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
+      const hit = raycaster.intersectObjects([...sleeves, root], true).find(h => h.object.name !== 'CONTACT_SHADOW' && shown(h.object));
       const i = hit ? sleeves.indexOf(hit.object) : -1;
       return i < 0 ? null : i;
     },
