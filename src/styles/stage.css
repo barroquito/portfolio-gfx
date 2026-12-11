@@ -104,3 +104,8 @@ body[data-state='case']::after { inset: auto 0 0 0; height: 5rem; z-index: 9; ba
 .loaded .loader { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .loader .hand { clip-path: none; animation: none; } }
 
+
+.case:focus { outline: none; }
+@media (max-width: 860px) {
+  .back { bottom: auto; top: 1rem; left: 1rem; }
+}

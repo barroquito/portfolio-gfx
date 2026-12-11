@@ -12,9 +12,10 @@ const shelf = [...document.querySelectorAll<HTMLButtonElement>('.shelf [data-ope
 const back = $<HTMLButtonElement>('.back');
 const tag = $('.tag');
 const stage = $('#stage');
+// nothing behind the loading screen should take focus
+document.querySelectorAll('.bar, .shelf').forEach(el => el.setAttribute('inert', ''));
 
 let scene: TurntableScene | null = null;
-let open = -2; // -2 = collection, -1 = About me (JP-000), 0..4 = sleeves
 let triggers: ScrollTrigger[] = [];
 let glitchAt = 0;
 let introDone: Promise<unknown> = Promise.resolve();
@@ -52,43 +53,60 @@ function mountCase(article: HTMLElement) {
   }));
 }
 
-async function openCase(index: number) {
-  await introDone; // select() ignores calls while the arc is still unfolding
-  if (open === index) return;
-  const first = open === -2;
-  open = index;
-  history.replaceState(null, '', index < 0 ? '#JP-000' : `#JP-00${index + 1}`);
-  shelf.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.open) === index)));
-  cases.forEach((c, i) => (c.hidden = i !== index + 1));
-  const article = cases[index + 1];
-  article.querySelectorAll('.reveal.in').forEach(el => el.classList.remove('in'));
-  body.dataset.state = 'case';
-  back.hidden = false;
-  scrollTo(0, 0);
-  ScrollTrigger.refresh();
-  mountCase(article);
-  article.focus({ preventScroll: true });
-  if (first) back.focus({ preventScroll: true });
-  if (scene) await scene.select(index);
+// Navigation: the DOM follows the latest request at once; the scene catches up one step at a time,
+// so a fast double click or Escape mid-animation can never leave panel and platter out of step.
+let want = -2; // what the page shows: -2 collection, -1 About me, 0..4 sleeves
+let synced = -2; // what the scene last finished showing
+let pumping = false;
+
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  try {
+    await introDone; // select() and close() ignore calls while the arc is still unfolding
+    while (scene && synced !== want) {
+      const goal = want;
+      if (goal === -2) await scene.close(); else await scene.select(goal);
+      synced = goal;
+    }
+  } finally { pumping = false; }
 }
 
-async function closeCase() {
-  if (open === -2) return;
-  open = -2;
-  history.replaceState(null, '', location.pathname);
+const hashOf = (i: number) => (i === -2 ? location.pathname + location.search : `#JP-00${i + 1}`);
+// null = a hash that is not ours (#main from the skip link, anything typed by hand)
+const fromHash = (): number | null => (location.hash ? (location.hash.match(/^#JP-00([0-5])$/) ? Number(location.hash[6]) - 1 : null) : -2);
+
+function go(target: number, push = true) {
+  if (target === want) return;
+  const from = want;
+  want = target;
+  if (push) history.pushState(null, '', hashOf(target));
+  tag.classList.remove('on');
   triggers.forEach(t => t.kill());
   triggers = [];
-  shelf.forEach(b => b.setAttribute('aria-pressed', 'false'));
-  body.dataset.state = 'home';
-  back.hidden = true;
-  cases.forEach(c => (c.hidden = true));
+  shelf.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.open) === target)));
+  cases.forEach((c, i) => (c.hidden = i !== target + 1));
   scrollTo(0, 0);
-  await scene?.close();
+  if (target === -2) {
+    body.dataset.state = 'home';
+    back.hidden = true;
+    shelf[from + 1]?.focus({ preventScroll: true }); // back to the button that opened it
+  } else {
+    const article = cases[target + 1];
+    article.querySelectorAll('.reveal.in').forEach(el => el.classList.remove('in'));
+    body.dataset.state = 'case';
+    back.hidden = false;
+    ScrollTrigger.refresh();
+    mountCase(article);
+    article.focus({ preventScroll: true });
+  }
+  pump();
 }
 
-shelf.forEach(b => b.addEventListener('click', () => openCase(Number(b.dataset.open))));
-back.addEventListener('click', closeCase);
-addEventListener('keydown', e => { if (e.key === 'Escape') closeCase(); });
+shelf.forEach(b => b.addEventListener('click', () => go(Number(b.dataset.open))));
+back.addEventListener('click', () => go(-2));
+addEventListener('keydown', e => { if (e.key === 'Escape') go(-2); });
+addEventListener('popstate', () => { const t = fromHash(); if (t !== null) go(t, false); });
 cases.forEach(c => (c.tabIndex = -1));
 
 try {
@@ -97,6 +115,7 @@ try {
   scene = made;
   const sc = scene;
   body.classList.add('loaded', 'ready');
+  document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
   introDone = new Promise(r => setTimeout(r, reduced ? 0 : 500)).then(() => sc.intro());
   stage.addEventListener('pointermove', e => {
     if (body.dataset.state !== 'home') return;
@@ -108,12 +127,13 @@ try {
     tag.classList.toggle('on', i !== null);
   });
   stage.addEventListener('pointerleave', () => tag.classList.remove('on'));
-  stage.addEventListener('click', e => { const i = sc.pick(e.clientX, e.clientY); if (i !== null && body.dataset.state === 'home') openCase(i); });
+  stage.addEventListener('click', e => { const i = sc.pick(e.clientX, e.clientY); if (i !== null && body.dataset.state === 'home') go(i); });
   addEventListener('scroll', () => sc.scroll(scrollY / innerHeight), { passive: true });
 } catch (err) {
   console.warn('WebGL unavailable, using the record list instead', err);
   body.classList.add('no-gl', 'ready', 'loaded');
+  document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
 }
 
-const hash = location.hash.match(/^#JP-00([0-5])$/);
-if (hash) openCase(Number(hash[1]) - 1);
+const first = fromHash();
+if (first !== null && first !== -2) go(first, false);
