@@ -99,6 +99,21 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   }));
 
   const sleeves = CODES.map(code => need(`SLEEVE_${code}`));
+  // Cover art is loaded at full resolution instead of the GLB's ETC1S copy, which smears type and fine lines.
+  const coverLoader = new THREE.TextureLoader();
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  await Promise.all(sleeves.map(async (s, i) => {
+    const tex = await coverLoader.loadAsync(`/images/sleeves/${CODES[i]}.webp`);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false; // glTF UV convention
+    tex.anisotropy = maxAniso;
+    const mat = (s as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    mat.map?.dispose();
+    mat.map = tex;
+    mat.toneMapped = false; // AgX greys out printed colour; the art should read as printed
+    mat.color.setScalar(0.8); // without tone mapping the room light would push bone to white
+    mat.needsUpdate = true;
+  }));
   const crate = new THREE.Group();
   scene.add(crate);
   sleeves.forEach(s => crate.attach(s));
