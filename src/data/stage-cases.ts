@@ -33,7 +33,7 @@ export function stageCases(language: Language): StageCase[] {
   const role = {
     exec: t('Ejecuté piezas digitales y físicas interpretando el lenguaje visual de la marca.', 'I produced digital and physical pieces, interpreting the brand’s visual language.'),
     'li-onna': t('Ejecuté las piezas digitales e impresas de Li-Onna: impresos de mesa, aniversario y cata de sake. Cada una interpreta el lenguaje visual del restaurante.', 'I produced Li-Onna’s digital and printed pieces: table print, anniversary and the sake tasting. Each one interprets the restaurant’s visual language.'),
-    'one-more': t('Ejecuté piezas digitales y físicas para One More, como los vouchers y el PVC del baño, interpretando el lenguaje visual de la marca.', 'I produced digital and physical pieces for One More, such as the vouchers and the bathroom PVC, interpreting the brand’s visual language.'),
+    'one-more': t('Desarrollé íntegramente el brandbook de One More y ejecuté sus aplicaciones digitales y físicas, como los vouchers y el PVC del baño.', 'I developed the One More brandbook in full and produced its digital and physical applications, such as the vouchers and the bathroom PVC.'),
   } as Record<string, string>;
   const copyOf = (p: Project) => (p.slug === 'bulk' ? (['intro', 'challenge', 'approach', 'contribution'] as const) : (['intro'] as const))
     .filter(k => p[k]).map(k => ({ label: labels[k], text: p[k] }))
