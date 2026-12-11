@@ -32,8 +32,8 @@ export function stageCases(language: Language): StageCase[] {
   // Only BULK (his degree project) keeps its first-person challenge/approach.
   const role = {
     exec: t('Ejecuté piezas digitales y físicas interpretando el lenguaje visual de la marca.', 'I produced digital and physical pieces, interpreting the brand’s visual language.'),
-    'li-onna': t('Ejecuté las piezas digitales e impresas de Li-Onna: impresos de mesa, aniversario y cata de sake. Cada una interpreta el lenguaje visual del restaurante.', 'I produced Li-Onna’s digital and printed pieces: table print, anniversary and the sake tasting. Each one interprets the restaurant’s visual language.'),
-    'one-more': t('Desarrollé íntegramente el brandbook de One More y ejecuté sus aplicaciones digitales y físicas, como los vouchers y el PVC del baño.', 'I developed the One More brandbook in full and produced its digital and physical applications, such as the vouchers and the bathroom PVC.'),
+    'li-onna': t('Llevo la comunicación semanal de Li-Onna y diseñé sus piezas de evento e impresas: el sello del aniversario, los logotipos de la cata y del ronqueo, menús, tarjetas y portacuentas. Cada una interpreta el lenguaje visual del restaurante.', 'I run Li-Onna’s weekly social content and designed its event and print pieces: the anniversary stamp, the sake tasting and tuna-carving logos, menus, cards and bill holders. Each one interprets the restaurant’s visual language.'),
+    'one-more': t('Desarrollé íntegramente el brandbook de One More, del concepto al logotipo, la paleta y el tono, y diseño su comunicación digital e impresa: vouchers, menús, stickers, el PVC del baño y campañas como Halloween o Navidad.', 'I developed the One More brand book in full, from concept to logo, palette and voice, and I design its digital and print communication: vouchers, menus, stickers, the bathroom PVC sign and campaigns such as Halloween and Christmas.'),
   } as Record<string, string>;
   const copyOf = (p: Project) => (p.slug === 'bulk' ? (['intro', 'challenge', 'approach', 'contribution'] as const) : (['intro'] as const))
     .filter(k => p[k]).map(k => ({ label: labels[k], text: p[k] }))
