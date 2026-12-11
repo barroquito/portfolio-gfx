@@ -12,7 +12,7 @@ const copy: Partial<Record<string, ProjectCopy>> = {
     intro: 'Li-Onna is a Japanese restaurant with a Latin soul. Beyond its menu, it has occasions of its own through the year: Daruma Nights, its anniversary, a sake tasting and a tuna-carving dinner.',
     challenge: 'Each occasion needed a character of its own and a recognizable connection to the restaurant’s identity.',
     approach: 'The brand works with light paper, blue ink and fine line illustration, in an editorial tone. The event pieces add a color and a motif of their own without leaving that language.',
-    contribution: 'I produced the weekly social content and the print and event pieces, interpreting that language: menus, gift card, bill holders, coasters and the pieces for the anniversary and the sake tasting.',
+    contribution: 'I designed the logos for Li-Onna’s events: the anniversary, the sake tasting, the tuna carving and the F1 Week Race Weekend. I also produced the weekly social content and the print pieces (menus, gift card, bill holders and coasters), interpreting the brand’s existing language.',
   },
   'one-more': {
     subtitle: 'A brand book for a 2000s-inspired night.',
@@ -101,6 +101,7 @@ const galleryCopy: Partial<Record<string, [alt: string, caption: string]>> = {
   'sala-de-despecho-menu-dobel.jpg': ['Green Maestro Dobel menu cover on a bar', 'Dobel menu · Mockup'],
   'one-more-brandbook.jpg': ['Three printed pages of the One More brand book: Look & Feel, stickers and color', 'Brand book · Mockup'],
   'li-onna-tarjeta-regalo.jpg': ['Two blue Li-Onna gift cards on a dark table', 'Gift card · Mockup'],
+  'li-onna-logos-evento.jpg': ['Four cards with Li-Onna event logos: anniversary, sake tasting, tuna carving and Race Weekend', 'Event logos · Mockup'],
   'li-onna-menu-ronqueo.jpg': ['Printed Li-Onna tuna-carving menu on a table', 'Tuna carving · Menu · Mockup'],
   'bonbonniere-posavasos.jpg': ['Two maroon Bonbonniere coasters reading Low lights, long nights', 'Coaster · Mockup'],
   'f1-houdinni-fotomaton.webp': ['Red and black Houdinni racing suit set up as a photo booth', 'Houdinni · Photo booth · Mockup'],

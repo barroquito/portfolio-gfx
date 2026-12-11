@@ -33,7 +33,7 @@ export const projects: Project[] = [
   "intro": "Li-Onna es un restaurante japonés con alma latina. Además de su carta, tiene ocasiones propias a lo largo del año: las Daruma Nights, su aniversario, una cata de sake y un ronqueo de atún.",
   "challenge": "Cada ocasión necesitaba su propio carácter y una relación reconocible con la identidad del restaurante.",
   "approach": "La marca trabaja con papel claro, azul e ilustración de línea fina, con un tono editorial. Las piezas de evento añaden su propio color y motivo sin salir de ese lenguaje.",
-  "contribution": "Ejecuté el contenido semanal de redes y las piezas impresas y de evento interpretando ese lenguaje: menús, tarjeta regalo, portacuentas, posavasos y las piezas del aniversario y de la cata de sake.",
+  "contribution": "Diseñé los logotipos de los eventos de Li-Onna: el aniversario, la cata de sake, el ronqueo de atún y el Race Weekend de la F1 Week. También ejecuté el contenido semanal de redes y las piezas impresas, interpretando el lenguaje de marca ya existente: menús, tarjeta regalo, portacuentas y posavasos.",
   "gallery": [
 {
     "src": "/images/portfolio-mockups/f1-li-onna-portacuentas.jpg",
@@ -59,6 +59,11 @@ export const projects: Project[] = [
       "src": "/images/portfolio-mockups/li-onna-menu-ronqueo.jpg",
       "alt": "Menú impreso del ronqueo de atún de Li-Onna sobre una mesa",
       "caption": "Ronqueo · Menú · Mockup"
+    },
+    {
+      "src": "/images/portfolio-mockups/li-onna-logos-evento.jpg",
+      "alt": "Cuatro tarjetas con los logotipos de evento de Li-Onna: aniversario, cata de sake, ronqueo y Race Weekend",
+      "caption": "Logotipos de evento · Mockup"
     }
   ],
   "category": "Identidad"
