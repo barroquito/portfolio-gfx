@@ -57,6 +57,10 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
     <div id="stage" aria-hidden="true"></div>
 
     <header class="bar">
+      <nav class="reach" aria-label={t('Contacto', 'Contact')}>
+        <a href="mailto:jorgepindado.gfx@gmail.com">{t('Contacto', 'Contact')}</a>
+        <a href="/CV-Jorge-Pindado-ES.pdf" hreflang="es">{t('CV', 'CV (ES)')}</a>
+      </nav>
       <a class="sig" href={localizedPath(language)} aria-label="Jorge Pindado"><span class="hand" set:html={svg('jorge-mark')}></span></a>
       <a class="lang" href={localizedPath(other)} hreflang={other} lang={other} aria-label={t('View in English', 'Ver en español')}>{other.toUpperCase()}</a>
     </header>

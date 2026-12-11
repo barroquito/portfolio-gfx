@@ -109,3 +109,8 @@ body[data-state='case']::after { inset: auto 0 0 0; height: 5rem; z-index: 9; ba
 @media (max-width: 860px) {
   .back { bottom: auto; top: 1rem; left: 1rem; }
 }
+
+.reach { grid-column: 1; display: flex; gap: 1.25rem; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.reach a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; border-bottom: 1px solid transparent; }
+.reach a:hover { border-color: currentColor; }
+[data-state='case'] .reach { visibility: hidden; } /* the back button takes this corner */
