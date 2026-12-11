@@ -108,9 +108,9 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     p: new THREE.Vector3(-0.42, 0.002 + i * 0.0036, 0.06), r: new THREE.Euler(0, 0.12 * Math.sin(i * 2.3), 0, 'YXZ'),
   });
   const arcAt = (i: number) => {
-    const a = THREE.MathUtils.degToRad(-60 + i * 30);
+    const a = THREE.MathUtils.degToRad(-64 + i * 32); // 32° at r 0.6 leaves 0.33 m of chord for a 0.31 m sleeve
     const lean = THREE.MathUtils.degToRad(68); // leaning back like records propped in a crate
-    return { p: new THREE.Vector3(Math.sin(a) * 0.5 - 0.05, Math.sin(lean) * 0.157, -Math.cos(a) * 0.5 - 0.02),
+    return { p: new THREE.Vector3(Math.sin(a) * 0.6 - 0.05, Math.sin(lean) * 0.157, -Math.cos(a) * 0.6 - 0.02),
       r: new THREE.Euler(lean, -a, 0, 'YXZ') };
   };
   // While a record plays the collection slides out of frame, leaving the left half to the case.
@@ -143,10 +143,10 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // keep ~0.95 m of table in frame on wide screens, more distance when narrow
-    const dist = 1.45 / Math.min(1, camera.aspect / 1.3);
+    const dist = 1.95 / Math.min(1, camera.aspect / 1.3);
     camera.position.set(0.18, 0.62, 0.95).normalize().multiplyScalar(dist).add(target);
     camera.lookAt(target);
-    camera.setViewOffset(w, h, -w * 0.24 * dock, 0, w, h);
+    camera.setViewOffset(w, h, -w * 0.24 * dock, -h * 0.07, w, h); // drops the scene below the header logo
     camera.updateProjectionMatrix();
     invalidate();
   }

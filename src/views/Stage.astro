@@ -47,23 +47,20 @@ const site = Astro.site!;
   <body data-state="home" data-lang={language}>
     <a class="skip" href="#main">{t('Saltar al contenido', 'Skip to content')}</a>
     <div id="stage" aria-hidden="true"></div>
-    <div class="tex tex-paper" aria-hidden="true"></div>
-    <div class="tex tex-ink" aria-hidden="true"></div>
 
     <header class="bar">
-      <a class="sig" href={localizedPath(language)} aria-label="Jorge Pindado"><span class="hand" style="--src:url(/brand/letra/firma.svg)"></span></a>
-      <p class="role">{t('Diseño gráfico · Dirección de arte · Madrid', 'Graphic design · Art direction · Madrid')}</p>
+      <a class="sig" href={localizedPath(language)} aria-label="Jorge Pindado"><span class="hand" style="--src:url(/brand/letra/firma.svg);mask-image:var(--src);-webkit-mask-image:var(--src)"></span></a>
       <a class="lang" href={localizedPath(other)} hreflang={other} lang={other} aria-label={t('View in English', 'Ver en español')}>{other.toUpperCase()}</a>
     </header>
 
     <main id="main">
-      <h1 class="home-title">{t('Ideas en forma', 'Ideas in form')}</h1>
+      <h1 class="sr-only">Jorge Pindado — {t('Diseño gráfico y dirección de arte', 'Graphic design and art direction')}</h1>
       <p class="home-hint" data-hint>{t('Elige un disco', 'Pick a record')}</p>
       <div class="cases">
         {withRatios.map((c, i) => (
           <article class="case" id={c.code} data-index={i - 1} hidden aria-labelledby={`${c.code}-h`}>
             <header class="case-head">
-              <span class="hand code" style={`--src:url(/brand/letra/${c.code}.svg)`} role="img" aria-label={c.code}></span>
+              <span class="hand code" style={`mask-image:url(/brand/letra/${c.code}.svg);-webkit-mask-image:url(/brand/letra/${c.code}.svg)`} role="img" aria-label={c.code}></span>
               <h2 id={`${c.code}-h`}>{c.title}</h2>
               <p class="lede">{c.subtitle}</p>
               <p class="meta">{[c.context, ...c.scope].filter(Boolean).join(' / ')}</p>

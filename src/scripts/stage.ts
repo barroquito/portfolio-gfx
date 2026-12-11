@@ -43,11 +43,10 @@ function mountCase(article: HTMLElement) {
     trigger: v, start: 'top bottom', end: 'bottom top',
     onToggle: s => (s.isActive && !reduced ? v.play().catch(() => {}) : v.pause()),
   })));
-  // scroll drives the texture: the ink plate drifts and the paper flickers on fast scrolls
+  // fast scrolling can trip a print-fault glitch on the heading
   triggers.push(ScrollTrigger.create({
     trigger: article, start: 'top top', end: 'bottom bottom',
     onUpdate: s => {
-      body.style.setProperty('--p', s.progress.toFixed(4));
       if (Math.abs(s.getVelocity()) > 2200) glitch(article.querySelector('h2')!);
     },
   }));
