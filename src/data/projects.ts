@@ -64,6 +64,16 @@ export const projects: Project[] = [
       "src": "/images/portfolio-mockups/li-onna-logos-evento.jpg",
       "alt": "Cuatro tarjetas con los logotipos de evento de Li-Onna: aniversario, cata de sake, ronqueo y Race Weekend",
       "caption": "Logotipos de evento · Mockup"
+    },
+    {
+      "src": "/images/portfolio-mockups/li-onna-menu-daruma-affaire.jpg",
+      "alt": "Menú impreso de Daruma Nights con Affaire sobre una mesa de madera, con una vela y una copa al fondo",
+      "caption": "Daruma Nights × Affaire · Menú · Mockup"
+    },
+    {
+      "src": "/images/portfolio-mockups/li-onna-posavasos.jpg",
+      "alt": "Posavasos de Li-Onna bajo un vaso en una barra de madera",
+      "caption": "Posavasos Daruma · Mockup"
     }
   ],
   "category": "Identidad"
@@ -107,6 +117,16 @@ export const projects: Project[] = [
       "src": "/images/portfolio-mockups/one-more-pvc-bano.jpg",
       "alt": "PVC de One More y Sala de Despecho recreado en un baño",
       "caption": "Vente pa’ One More · Mockup"
+    },
+    {
+      "src": "/images/portfolio-mockups/one-more-menu-cocteles.jpg",
+      "alt": "Menú de cócteles de One More en rosa sobre una barra oscura, junto a un cóctel",
+      "caption": "Menú de cócteles · Mockup"
+    },
+    {
+      "src": "/images/portfolio-mockups/one-more-stickers.jpg",
+      "alt": "Dos stickers troquelados de One More: un CD de corazones y una carita sonriente con una esquina levantada",
+      "caption": "Stickers · Mockup"
     }
   ],
   "category": "Identidad"
@@ -264,6 +284,26 @@ export const projects: Project[] = [
       "src": "/images/portfolio-mockups/bonbonniere-posavasos.jpg",
       "alt": "Tres posavasos granates de Bonbonniere con el lema Low lights, long nights",
       "caption": "Posavasos · Mockup"
+    },
+    {
+      "src": "/images/portfolio-mockups/bonbonniere-menu-barra.jpg",
+      "alt": "Menú de barra de Bonbonniere sobre una barra de club con luz roja",
+      "caption": "Menú de barra · Mockup"
+    },
+    {
+      "src": "/images/portfolio-mockups/bonbonniere-moneda.jpg",
+      "alt": "Monedas metálicas numeradas de Bonbonniere apiladas bajo luz roja",
+      "caption": "Monedas · Mockup"
+    },
+    {
+      "src": "/images/portfolio-mockups/bonbonniere-cartel-vip.jpg",
+      "alt": "Cartel A3 VIP de Bonbonniere colgado en una pared",
+      "caption": "Cartel VIP · Mockup"
+    },
+    {
+      "src": "/images/portfolio-mockups/bonbonniere-invitacion.jpg",
+      "alt": "Invitación Open Evening de Bonbonniere sobre una mesa de madera junto a una copa",
+      "caption": "Invitación Open Evening · Mockup"
     }
   ]
 },
