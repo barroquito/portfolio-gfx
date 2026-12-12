@@ -42,7 +42,7 @@ export const projects: Project[] = [
 },
     {
       "src": "/images/portfolio-mockups/li-onna-tarjeta-regalo.jpg",
-      "alt": "Dos tarjetas regalo azules de Li-Onna sobre una mesa oscura",
+      "alt": "Tarjeta regalo azul de Li-Onna sobre papel claro",
       "caption": "Tarjeta regalo · Mockup"
     },
     {
@@ -57,7 +57,7 @@ export const projects: Project[] = [
     },
     {
       "src": "/images/portfolio-mockups/li-onna-menu-ronqueo.jpg",
-      "alt": "Menú impreso del ronqueo de atún de Li-Onna sobre una mesa",
+      "alt": "Menú impreso del ronqueo de atún de Li-Onna sobre papel claro",
       "caption": "Ronqueo · Menú · Mockup"
     },
     {
@@ -95,7 +95,7 @@ export const projects: Project[] = [
   "gallery": [
     {
       "src": "/images/portfolio-mockups/one-more-brandbook.jpg",
-      "alt": "Tres páginas impresas del brandbook de One More: Look & Feel, stickers y colorimetría",
+      "alt": "Dos páginas impresas del brandbook de One More: Look & Feel y frases de marca",
       "caption": "Brandbook · Mockup"
     },
     {
@@ -222,6 +222,11 @@ export const projects: Project[] = [
     "caption": "Sala de Despecho · Polo · Mockup"
 },
     {
+      "src": "/images/portfolio-mockups/sdd-abanico.jpg",
+      "alt": "Abanico plegable de Sala de Despecho abierto sobre papel claro",
+      "caption": "Abanico plegable · Mockup"
+    },
+    {
       "src": "/images/portfolio-mockups/sala-de-despecho-menu-dobel.jpg",
       "alt": "Portada verde del menú Maestro Dobel sobre una barra",
       "caption": "Menú Dobel · Mockup"
@@ -257,7 +262,7 @@ export const projects: Project[] = [
   "gallery": [
     {
       "src": "/images/portfolio-mockups/bonbonniere-posavasos.jpg",
-      "alt": "Dos posavasos granates de Bonbonniere con el lema Low lights, long nights",
+      "alt": "Tres posavasos granates de Bonbonniere con el lema Low lights, long nights",
       "caption": "Posavasos · Mockup"
     }
   ]

@@ -98,12 +98,13 @@ const galleryCopy: Partial<Record<string, [alt: string, caption: string]>> = {
   'houdinni-lightbox-aniversario.jpg': ['Illuminated Houdinni first-anniversary sign', 'Lightbox · Mockup'],
   'houdinni-grabado-aniversario.jpg': ['Black bottle with the Houdinni anniversary engraving', 'Anniversary engraving · Mockup'],
   'f1-sdd-polo.jpg': ['Front and back of the Sala de Despecho polo shirt', 'Sala de Despecho · Polo shirt · Mockup'],
+  'sdd-abanico.jpg': ['Open Sala de Despecho folding fan on light paper', 'Folding fan · Mockup'],
   'sala-de-despecho-menu-dobel.jpg': ['Green Maestro Dobel menu cover on a bar', 'Dobel menu · Mockup'],
-  'one-more-brandbook.jpg': ['Three printed pages of the One More brand book: Look & Feel, stickers and color', 'Brand book · Mockup'],
-  'li-onna-tarjeta-regalo.jpg': ['Two blue Li-Onna gift cards on a dark table', 'Gift card · Mockup'],
+  'one-more-brandbook.jpg': ['Two printed pages of the One More brand book: Look & Feel and brand lines', 'Brand book · Mockup'],
+  'li-onna-tarjeta-regalo.jpg': ['Blue Li-Onna gift card on light paper', 'Gift card · Mockup'],
   'li-onna-logos-evento.jpg': ['Four cards with Li-Onna event logos: anniversary, sake tasting, tuna carving and Race Weekend', 'Event logos · Mockup'],
-  'li-onna-menu-ronqueo.jpg': ['Printed Li-Onna tuna-carving menu on a table', 'Tuna carving · Menu · Mockup'],
-  'bonbonniere-posavasos.jpg': ['Two maroon Bonbonniere coasters reading Low lights, long nights', 'Coaster · Mockup'],
+  'li-onna-menu-ronqueo.jpg': ['Printed Li-Onna tuna-carving menu on light paper', 'Tuna carving · Menu · Mockup'],
+  'bonbonniere-posavasos.jpg': ['Three maroon Bonbonniere coasters reading Low lights, long nights', 'Coaster · Mockup'],
   'f1-houdinni-fotomaton.webp': ['Red and black Houdinni racing suit set up as a photo booth', 'Houdinni · Photo booth · Mockup'],
 };
 
