@@ -42,11 +42,11 @@ function mountCase(article: HTMLElement) {
       onEnter: () => { el.classList.add('in'); if (el.matches('.chapter-title, .piece')) glitch(el); },
     }));
   });
-  // pieces drift inside their frame while scrolling (crop position only, so it never fights the reveal)
+  // pieces drift inside their frame while scrolling (individual translate/scale props, so it never fights the reveal transform)
   if (!reduced) article.querySelectorAll<HTMLElement>('.piece').forEach(fig => {
     const m = fig.querySelector('img, video');
     if (!m) return;
-    const tw = gsap.fromTo(m, { objectPosition: '50% 25%' }, { objectPosition: '50% 75%', ease: 'none',
+    const tw = gsap.fromTo(m, { '--py': '-5%' }, { '--py': '5%', ease: 'none',
       scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
     triggers.push(tw.scrollTrigger!);
   });

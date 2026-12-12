@@ -105,6 +105,14 @@ const galleryCopy: Partial<Record<string, [alt: string, caption: string]>> = {
   'li-onna-logos-evento.jpg': ['Four cards with Li-Onna event logos: anniversary, sake tasting, tuna carving and Race Weekend', 'Event logos · Mockup'],
   'li-onna-menu-ronqueo.jpg': ['Printed Li-Onna tuna-carving menu on light paper', 'Tuna carving · Menu · Mockup'],
   'bonbonniere-posavasos.jpg': ['Three maroon Bonbonniere coasters reading Low lights, long nights', 'Coaster · Mockup'],
+  'li-onna-menu-daruma-affaire.jpg': ['Printed Daruma Nights menu with Affaire on a wooden table, with a candle and a glass behind', 'Daruma Nights × Affaire · Menu · Mockup'],
+  'li-onna-posavasos.jpg': ['Li-Onna coaster under a glass on a wooden bar', 'Daruma coaster · Mockup'],
+  'one-more-menu-cocteles.jpg': ['Pink One More cocktail menu on a dark bar next to a cocktail', 'Cocktail menu · Mockup'],
+  'one-more-stickers.jpg': ['Two die-cut One More stickers: a heart-covered CD and a smiley face with a lifted corner', 'Stickers · Mockup'],
+  'bonbonniere-menu-barra.jpg': ['Bonbonniere bar menu on a club bar under red light', 'Bar menu · Mockup'],
+  'bonbonniere-moneda.jpg': ['Numbered Bonbonniere metal coins stacked under red light', 'Coins · Mockup'],
+  'bonbonniere-cartel-vip.jpg': ['Bonbonniere A3 VIP poster on a wall', 'VIP poster · Mockup'],
+  'bonbonniere-invitacion.jpg': ['Bonbonniere Open Evening invitation on a wooden table next to a glass', 'Open Evening invitation · Mockup'],
   'f1-houdinni-fotomaton.webp': ['Red and black Houdinni racing suit set up as a photo booth', 'Houdinni · Photo booth · Mockup'],
 };
 

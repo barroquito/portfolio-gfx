@@ -143,3 +143,11 @@ body:not(.loaded) :is(.bar, .shelf, .home-hint) { visibility: hidden; }
 .chapter-title.reveal { text-shadow: .07em 0 currentColor; transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1), text-shadow .9s cubic-bezier(.2,.7,.2,1) .1s; }
 .chapter-title.reveal.in { text-shadow: 0 0 currentColor; }
 @media (prefers-reduced-motion: reduce) { .chapter-title.reveal, .shelf button, .shelf button::after { transition: none; } }
+
+/* portrait pieces pair up; the frame clips the parallax drift of the media inside it */
+.row.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.row.pair .piece { margin-bottom: 1.5rem; }
+.row.solo-tall { width: 50%; }
+.frame { overflow: hidden; }
+.frame img, .frame video { scale: 1.12; translate: 0 var(--py, 0%); }
+@media (prefers-reduced-motion: reduce) { .frame img, .frame video { scale: 1; translate: none; } }
