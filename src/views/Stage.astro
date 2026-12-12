@@ -26,6 +26,16 @@ const withRatios = await Promise.all(cases.map(async c => ({
     ...s, pieces: await Promise.all(s.pieces.map(async p => ({ ...p, ratio: await ratio(p.poster ?? p.src) }))),
   }))),
 })));
+// Two portrait pieces in a row sit side by side; landscape ones take the full width. A lone portrait stays half width.
+type Row = typeof withRatios[number]['sections'][number]['pieces'];
+const rowsOf = (pieces: Row): Row[] => {
+  const rows: Row[] = [];
+  for (let i = 0; i < pieces.length; i++) {
+    const tall = (x?: Row[number]) => !!x && x.ratio < 0.95;
+    if (tall(pieces[i]) && tall(pieces[i + 1])) rows.push([pieces[i], pieces[++i]]); else rows.push([pieces[i]]);
+  }
+  return rows;
+};
 const title = t('Jorge Pindado — Diseño gráfico y dirección de arte', 'Jorge Pindado — Graphic design and art direction');
 const description = t('Portfolio de Jorge Pindado. Diseño gráfico y dirección de arte en Madrid.', 'Jorge Pindado’s portfolio. Graphic design and art direction in Madrid.');
 const site = Astro.site!;
@@ -86,13 +96,19 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
               <section class="chapter">
                 {s.title && <h3 class="chapter-title reveal">{s.title}</h3>}
                 {s.text && <p class="chapter-text reveal">{s.text}</p>}
-                {s.pieces.map(p => (
-                  <figure class="piece reveal" style={`--ratio:${p.ratio}`}>
-                    {p.kind === 'video'
-                      ? <video muted loop playsinline preload="none" poster={p.poster} aria-label={p.alt}><source src={p.src} type="video/mp4" /></video>
-                      : <img src={p.src} alt={p.alt} loading="lazy" decoding="async" />}
-                    <figcaption>{p.caption}</figcaption>
-                  </figure>
+                {rowsOf(s.pieces).map(row => (
+                  <div class:list={['row', row.length > 1 && 'pair', row.length === 1 && row[0].ratio < 0.95 && 'solo-tall']}>
+                    {row.map(p => (
+                      <figure class="piece reveal" style={`--ratio:${p.ratio}`}>
+                        <div class="frame">
+                          {p.kind === 'video'
+                            ? <video muted loop playsinline preload="none" poster={p.poster} aria-label={p.alt}><source src={p.src} type="video/mp4" /></video>
+                            : <img src={p.src} alt={p.alt} loading="lazy" decoding="async" />}
+                        </div>
+                        <figcaption>{p.caption}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
                 ))}
               </section>
             ))}
