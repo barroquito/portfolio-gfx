@@ -12,6 +12,9 @@ const shelf = [...document.querySelectorAll<HTMLButtonElement>('.shelf [data-ope
 const back = $<HTMLButtonElement>('.back');
 const tag = $('.tag');
 const stage = $('#stage');
+const lag = reduced ? 0 : 0.35;
+const tagX = gsap.quickTo(tag, 'x', { duration: lag, ease: 'power3' });
+const tagY = gsap.quickTo(tag, 'y', { duration: lag, ease: 'power3' });
 // nothing behind the loading screen should take focus
 document.querySelectorAll('.bar, .shelf').forEach(el => el.setAttribute('inert', ''));
 
@@ -21,9 +24,9 @@ let glitchAt = 0;
 let introDone: Promise<unknown> = Promise.resolve();
 
 // Rare, short printing fault on the heading: red plate slips for 140 ms.
-function glitch(el: Element) {
+function glitch(el: Element, force = false) {
   const now = performance.now();
-  if (reduced || now - glitchAt < 2500) return;
+  if (reduced || (!force && now - glitchAt < 2500)) return;
   glitchAt = now;
   el.classList.add('glitch');
   setTimeout(() => el.classList.remove('glitch'), 140);
@@ -38,6 +41,14 @@ function mountCase(article: HTMLElement) {
       trigger: el, start: 'top 88%', once: true,
       onEnter: () => { el.classList.add('in'); if (el.matches('.chapter-title, .piece')) glitch(el); },
     }));
+  });
+  // pieces drift inside their frame while scrolling (crop position only, so it never fights the reveal)
+  if (!reduced) article.querySelectorAll<HTMLElement>('.piece').forEach(fig => {
+    const m = fig.querySelector('img, video');
+    if (!m) return;
+    const tw = gsap.fromTo(m, { objectPosition: '50% 25%' }, { objectPosition: '50% 75%', ease: 'none',
+      scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
+    triggers.push(tw.scrollTrigger!);
   });
   // video plays only on screen
   article.querySelectorAll('video').forEach(v => triggers.push(ScrollTrigger.create({
@@ -66,7 +77,10 @@ async function pump() {
     await introDone; // select() and close() ignore calls while the arc is still unfolding
     while (scene && synced !== want) {
       const goal = want;
-      if (goal === -2) await scene.close(); else await scene.select(goal);
+      if (goal === -2) await scene.close(); else {
+        await scene.select(goal);
+        if (goal === want) glitch(cases[goal + 1].querySelector('h2')!, true); // the needle lands: the title flickers
+      }
       synced = goal;
     }
   } finally { pumping = false; }
@@ -123,10 +137,21 @@ try {
     sc.hover(i);
     stage.style.cursor = i === null ? '' : 'pointer';
     tag.textContent = i === null ? '' : shelf[i + 1].textContent;
-    tag.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 14}px)`;
+    if (i !== null && !tag.classList.contains('on')) gsap.set(tag, { x: e.clientX + 14, y: e.clientY + 14 }); // appear at the cursor, then trail it
+    tagX(e.clientX + 14); tagY(e.clientY + 14);
     tag.classList.toggle('on', i !== null);
+    sc.wake(i === null && sc.onDeck(e.clientX, e.clientY));
   });
-  stage.addEventListener('pointerleave', () => tag.classList.remove('on'));
+  stage.addEventListener('pointerleave', () => { tag.classList.remove('on'); sc.wake(false); });
+  // the shelf buttons pull their sleeve out, same as hovering it in the scene
+  shelf.forEach(b => {
+    const i = Number(b.dataset.open);
+    if (i < 0) return;
+    b.addEventListener('pointerenter', () => body.dataset.state === 'home' && sc.hover(i));
+    b.addEventListener('pointerleave', () => sc.hover(null));
+    b.addEventListener('focus', () => body.dataset.state === 'home' && sc.hover(i));
+    b.addEventListener('blur', () => sc.hover(null));
+  });
   stage.addEventListener('click', e => { const i = sc.pick(e.clientX, e.clientY); if (i !== null && body.dataset.state === 'home') go(i); });
   addEventListener('scroll', () => sc.scroll(scrollY / innerHeight), { passive: true });
 } catch (err) {
