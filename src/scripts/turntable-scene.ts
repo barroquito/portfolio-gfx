@@ -14,6 +14,10 @@ export type TurntableScene = {
   /** Sleeve index (0 = JP-001) under the pointer, or null. */
   pick: (clientX: number, clientY: number) => number | null;
   hover: (index: number | null) => void;
+  /** True when the pointer is over the deck itself (not a sleeve). */
+  onDeck: (x: number, y: number) => boolean;
+  /** Decorative: the deck stirs (platter half turn, arm nudge) while the pointer rests on it. */
+  wake: (on: boolean) => void;
   /** Record of sleeve `index` (-1 = JP-000, the record that starts on the platter) goes onto it; the deck docks right and starts playing. */
   select: (index: number) => Promise<void>;
   /** Back to the centred deck and the arc; the record stays on the platter. */
@@ -148,6 +152,8 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   let playing = false;
   let spin = 0;
   let scrub = 0;
+  let nudge = 0; // decorative half turns from the hover
+  let awake = false;
   let dirty = true;
   let visible = true;
   let slowFrames = 0;
@@ -177,7 +183,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     if (!visible || document.hidden) return;
     if (playing) { spin += RPM33 * Math.min(deltaMs, 50) / 1000; dirty = true; }
     if (!dirty) return;
-    platter.rotation.y = -(spin + scrub);
+    platter.rotation.y = -(spin + scrub + nudge);
     renderer.render(scene, camera);
     dirty = false;
     // drop to DPR 1 if frames stay slow (≈ <45 fps for 1 s)
@@ -215,18 +221,41 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
+  const proxyNudge = { v: 0 };
+  tweened.push(proxyNudge);
+
+  function hitAt(x: number, y: number) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    // test the deck too, so a sleeve hidden behind it is not picked through it
+    // Raycaster ignores `visible`: the hidden dust cover and the shadow plane would swallow the sleeves behind them
+    const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
+    return raycaster.intersectObjects([...sleeves, root], true).find(h => h.object.name !== 'CONTACT_SHADOW' && shown(h.object));
+  }
+
   return {
     intro: async () => { await toLayout(arcAt, 0.07, 1.1); busy = false; },
 
+    onDeck(x, y) {
+      const h = hitAt(x, y);
+      return !!h && sleeves.indexOf(h.object) < 0;
+    },
+
+    wake(on) {
+      if (on === awake) return;
+      if (on && (busy || dock > 0 || playing)) return;
+      awake = on;
+      const to = restAngle + (playAngle - restAngle) * 0.14;
+      gsap.killTweensOf(arm.rotation);
+      gsap.to(arm.rotation, { y: on ? to : restAngle, duration: D(0.6), ease: 'power2.out', onUpdate: invalidate });
+      gsap.to(renderer, { toneMappingExposure: on ? 1.08 : 1, duration: D(0.6), onUpdate: invalidate });
+      if (on) gsap.to(proxyNudge, { v: proxyNudge.v + Math.PI, duration: D(1.4), ease: 'power2.out', onUpdate: () => { nudge = proxyNudge.v; invalidate(); } });
+    },
+
     pick(x, y) {
-      const r = renderer.domElement.getBoundingClientRect();
-      ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
-      raycaster.setFromCamera(ndc, camera);
-      // test the deck too, so a sleeve hidden behind it is not picked through it
-      // Raycaster ignores `visible`: the hidden dust cover and the shadow plane would swallow the sleeves behind them
-      const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
-      const hit = raycaster.intersectObjects([...sleeves, root], true).find(h => h.object.name !== 'CONTACT_SHADOW' && shown(h.object));
-      const i = hit ? sleeves.indexOf(hit.object) : -1;
+      const h = hitAt(x, y);
+      const i = h ? sleeves.indexOf(h.object) : -1;
       return i < 0 ? null : i;
     },
 
@@ -235,7 +264,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       const prev = hovered;
       hovered = index;
       if (prev !== null) gsap.to(sleeves[prev].position, { y: arcAt(prev).p.y, duration: D(0.35), ease: 'power2.out', onUpdate: invalidate });
-      if (index !== null) gsap.to(sleeves[index].position, { y: arcAt(index).p.y + 0.03, duration: D(0.35), ease: 'power2.out', onUpdate: invalidate });
+      if (index !== null) gsap.to(sleeves[index].position, { y: arcAt(index).p.y + 0.07, duration: D(0.35), ease: 'power2.out', onUpdate: invalidate });
     },
 
     async select(index) {
@@ -248,6 +277,9 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
         return;
       }
       hovered = null;
+      awake = false;
+      gsap.killTweensOf(arm.rotation);
+      gsap.to(renderer, { toneMappingExposure: 1, duration: D(0.3) });
       // JP-000 has no sleeve: it comes back from where it left, beside the deck
       const sleeve = slot === null ? { position: new THREE.Vector3(-0.6, 0.25, -0.3), rotation: new THREE.Euler(0, 0, 0) } : sleeves[slot];
       const next = slot === null ? record0 : records[slot];
@@ -276,7 +308,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       // 3. the collection packs away into the stack while the deck docks right
       t.add(() => { setDock(1); toLayout(awayAt, 0.04, 0.7); }, D(0.4));
       t.add(() => { platter.attach(next); });
-      t.to(arm.rotation, { y: playAngle, duration: D(0.8), ease: 'power2.inOut' });
+      t.to(arm.rotation, { y: playAngle, duration: D(0.9), ease: 'back.out(2.2)' }); // the stylus lands with a small bounce
       t.add(() => { playing = !reduced; });
       await t;
       current = next;
