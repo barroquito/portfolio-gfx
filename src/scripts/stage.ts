@@ -121,7 +121,7 @@ function go(target: number, push = true) {
 
 shelf.forEach(b => b.addEventListener('click', () => go(Number(b.dataset.open))));
 back.addEventListener('click', () => go(-2));
-addEventListener('keydown', e => { if (e.key === 'Escape') go(-2); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector(':popover-open')) go(-2); }); // Escape first closes the contact menu
 addEventListener('popstate', () => { const t = fromHash(); if (t !== null) go(t, false); });
 cases.forEach(c => (c.tabIndex = -1));
 
