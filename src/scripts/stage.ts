@@ -2,6 +2,7 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createTurntableScene, type TurntableScene } from './turntable-scene';
+import { lenis } from './smooth-scroll';
 
 gsap.registerPlugin(ScrollTrigger);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,7 +17,7 @@ const lag = reduced ? 0 : 0.35;
 const tagX = gsap.quickTo(tag, 'x', { duration: lag, ease: 'power3' });
 const tagY = gsap.quickTo(tag, 'y', { duration: lag, ease: 'power3' });
 // nothing behind the loading screen should take focus
-document.querySelectorAll('.bar, .shelf').forEach(el => el.setAttribute('inert', ''));
+document.querySelectorAll('.bar, .sig, .shelf, .contact-cta').forEach(el => el.setAttribute('inert', ''));
 
 let scene: TurntableScene | null = null;
 let triggers: ScrollTrigger[] = [];
@@ -42,12 +43,13 @@ function mountCase(article: HTMLElement) {
       onEnter: () => { el.classList.add('in'); if (el.matches('.chapter-title, .piece')) glitch(el); },
     }));
   });
-  // pieces drift inside their frame while scrolling (individual translate/scale props, so it never fights the reveal transform)
+  // pieces drift inside their frame while scrolling (individual translate/scale props, so it never fights the reveal transform);
+  // a short drift that trails the scroll by a second reads as weight, not as a jolt
   if (!reduced) article.querySelectorAll<HTMLElement>('.piece').forEach(fig => {
     const m = fig.querySelector('img, video');
     if (!m) return;
-    const tw = gsap.fromTo(m, { '--py': '-5%' }, { '--py': '5%', ease: 'none',
-      scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: true } });
+    const tw = gsap.fromTo(m, { '--py': '-3.5%' }, { '--py': '3.5%', ease: 'none',
+      scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: 1 } });
     triggers.push(tw.scrollTrigger!);
   });
   // video plays only on screen
@@ -100,7 +102,7 @@ function go(target: number, push = true) {
   triggers = [];
   shelf.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.open) === target)));
   cases.forEach((c, i) => (c.hidden = i !== target + 1));
-  scrollTo(0, 0);
+  if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); else scrollTo(0, 0);
   if (target === -2) {
     body.dataset.state = 'home';
     back.hidden = true;

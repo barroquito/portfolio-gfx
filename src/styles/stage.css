@@ -44,7 +44,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .no-gl .shelf button { font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 700; }
 .no-gl .home-hint { display: none; }
 
-.back { position: fixed; z-index: 11; left: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; min-height: 44px; padding: 0 1rem; background: var(--ink); color: var(--paper); border: 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.back { position: fixed; z-index: 11; left: clamp(1rem, 3vw, 2.5rem); top: 1.1rem; min-height: 44px; padding: 0 1rem; background: var(--ink); color: var(--paper); border: 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .back:hover { background: var(--red); }
 
 /* case: left half, scrolls with the page while the deck stays docked right */
@@ -107,9 +107,6 @@ body[data-state='case']::after { inset: auto 0 0 0; height: 5rem; z-index: 90; b
 
 
 .case:focus { outline: none; }
-@media (max-width: 860px) {
-  .back { bottom: auto; top: 1rem; left: 1rem; }
-}
 
 .reach { grid-column: 1; display: flex; gap: 1.25rem; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .reach a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; border-bottom: 1px solid transparent; }
@@ -151,3 +148,36 @@ body:not(.loaded) :is(.bar, .shelf, .home-hint) { visibility: hidden; }
 .frame { overflow: hidden; }
 .frame img, .frame video { scale: 1.12; translate: 0 var(--py, 0%); }
 @media (prefers-reduced-motion: reduce) { .frame img, .frame video { scale: 1; translate: none; } }
+
+/* Detail colour. Most text here is difference-blended, so it is inked in --red-x, the complement of --red
+   against the paper: over the paper it prints exactly as --red (#ece8df - #0cafc0 = #e0391f). */
+:root { --red-x: #0cafc0; --cta: clamp(84px, 7vw, 112px); --sig: clamp(88px, 8.5vw, 128px); }
+.code, .copy h3 { color: var(--red-x); }
+/* the mark lives outside the blended bar so it keeps its true red over the art too */
+.sig { position: fixed; z-index: 101; top: 1.1rem; left: 50%; translate: -50% 0; width: var(--sig); color: var(--red); }
+.bar { min-height: calc(2.2rem + var(--sig) * .62); }
+body:not(.loaded) .sig { visibility: hidden; }
+.reach a:hover { color: var(--red-x); border-color: var(--red-x); }
+.lang:hover, .back:hover { background: var(--red-x); border-color: var(--red-x); color: #000; text-decoration: none; }
+.shelf button::after { background: var(--red-x); }
+.shelf button[aria-pressed='true'] .mono { color: var(--red-x); opacity: 1; }
+.chapter-title.reveal { text-shadow: .07em 0 var(--red-x); }
+.chapter-title.reveal.in { text-shadow: 0 0 var(--red-x); }
+.case h2.glitch { text-shadow: 3px 0 var(--red-x), -2px 0 rgba(255,255,255,.5); }
+:is(.bar, .shelf, .case) :focus-visible, .back:focus-visible { outline-color: var(--red-x); }
+
+/* contact: the word circles the arrow on a slow loop; it sits on its own paper disc, so it uses the real red */
+.contact-cta { position: fixed; z-index: 101; left: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; width: var(--cta); aspect-ratio: 1; border-radius: 50%; background: var(--paper); color: var(--red); transition: background .3s, color .3s; }
+.contact-cta svg { width: 100%; height: 100%; overflow: visible; }
+.contact-ring { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; fill: currentColor; transform-origin: 50px 50px; animation: contact-spin 14s linear infinite; }
+.contact-arrow { stroke: var(--ink); stroke-width: 2.4; stroke-linecap: square; transition: stroke .3s, translate .35s cubic-bezier(.2,.7,.2,1); }
+.contact-cta:hover, .contact-cta:focus-visible { background: var(--red); color: var(--paper); }
+.contact-cta:hover .contact-arrow, .contact-cta:focus-visible .contact-arrow { stroke: var(--paper); translate: 2px -2px; }
+@keyframes contact-spin { to { rotate: 360deg; } }
+body:not(.loaded) .contact-cta { visibility: hidden; }
+@media (max-width: 860px) {
+  :root { --cta: 72px; }
+  .contact-cta { left: 1rem; }
+  .shelf { left: calc(1.75rem + var(--cta)); }
+}
+@media (prefers-reduced-motion: reduce) { .contact-ring { animation: none; } }

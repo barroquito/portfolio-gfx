@@ -67,13 +67,12 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
     <div id="stage" aria-hidden="true"></div>
 
     <header class="bar">
-      <nav class="reach" aria-label={t('Contacto', 'Contact')}>
-        <a href="mailto:jorgepindado.gfx@gmail.com">{t('Contacto', 'Contact')}</a>
+      <nav class="reach" aria-label={t('Currículum', 'Résumé')}>
         <a href="/CV-Jorge-Pindado-ES.pdf" hreflang="es">{t('CV', 'CV (ES)')}</a>
       </nav>
-      <a class="sig" href={localizedPath(language)} aria-label="Jorge Pindado"><span class="hand" set:html={svg('jorge-mark')}></span></a>
       <a class="lang" href={localizedPath(other)} hreflang={other} lang={other} aria-label={t('View in English', 'Ver en español')}>{other.toUpperCase()}</a>
     </header>
+    <a class="sig" href={localizedPath(language)} aria-label="Jorge Pindado"><span class="hand" set:html={svg('jorge-mark')}></span></a>
 
     <main id="main">
       <h1 class="sr-only">Jorge Pindado — {t('Diseño gráfico y dirección de arte', 'Graphic design and art direction')}</h1>
@@ -125,6 +124,13 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
         ))}
       </ul>
     </nav>
+    <a class="contact-cta" href="mailto:jorgepindado.gfx@gmail.com" aria-label={t('Contacto: escríbeme un correo', 'Contact: send me an email')}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path id="contact-ring" d="M50 50m-37 0a37 37 0 1 1 74 0a37 37 0 1 1-74 0" fill="none" />
+        <text class="contact-ring"><textPath href="#contact-ring" textLength="232" lengthAdjust="spacing">{t('Contacto · Contacto · Contacto · ', 'Contact · Contact · Contact · ')}</textPath></text>
+        <path class="contact-arrow" d="M39 61 61 39M45 39h16v16" fill="none" />
+      </svg>
+    </a>
     <button class="back" type="button" hidden>← {t('Colección', 'Collection')}</button>
     <div class="tag mono" aria-hidden="true"></div>
     <noscript><style>.cases{display:block!important}.case{display:block!important}.shelf,#stage{display:none}body{overflow:auto!important}</style></noscript>
