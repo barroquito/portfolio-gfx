@@ -174,7 +174,9 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     const dist = 1.95 / Math.min(1, camera.aspect / 1.3);
     camera.position.set(0.18, 0.62, 0.95).normalize().multiplyScalar(dist).add(target);
     camera.lookAt(target);
-    camera.setViewOffset(w, h, -w * 0.24 * dock, -h * 0.07, w, h); // drops the scene below the header logo
+    // centred: dropped below the header logo; docked on desktop: lifted to mid-height, clear of the bottom fade (phones keep it low, under the text)
+    const lift = w > 860 ? 0.245 : 0;
+    camera.setViewOffset(w, h, -w * 0.24 * dock, h * (lift * dock - 0.07), w, h);
     camera.updateProjectionMatrix();
     invalidate();
   }
