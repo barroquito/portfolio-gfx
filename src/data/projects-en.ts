@@ -57,16 +57,15 @@ const copy: Partial<Record<string, ProjectCopy>> = {
   'sobre-mi': {
     title: 'About me',
     subtitle: 'A way of looking.',
-    description: 'I’m Jorge Pindado. Curiosity guides my work, and I’m interested in how an idea takes shape.',
-    intro: 'I’m Jorge Pindado, a graphic designer based in Madrid. I like to understand where an idea comes from and follow it until it becomes something you can see, touch or use.',
+    description: 'I’m Jorge Pindado, a graphic designer in Madrid. I work on identity and how it’s applied.',
+    intro: 'I’m Jorge Pindado, a graphic designer in Madrid. I care about an idea still working once it leaves the screen: on a package, a menu or at an event.',
     challenge: '',
     approach: '',
     contribution: '',
     story: [
-      { title: '', text: 'I’m the kind of person who wants to try another version even when the first one works. Sometimes it’s a small change: shifting some text, dimming the light or removing something that’s been there from the start. When I get it right, the piece is easier to understand and closer to what I wanted to say.' },
-      { title: '', text: 'I designed my signature because I wanted my name to feel like mine when I saw it. In this portfolio, I wanted choosing a project to feel a little like slipping a record out of its sleeve. I like the moment when you can get close to an object and discover a detail at your own pace. It’s a way of looking that I try to bring to my projects, too.' },
-      { title: '', text: 'At Good Rebels, I worked as a junior art director. At Mandala Group I produce pieces for eight restaurant and nightlife brands, interpreting the language of each one. I do everything from the weekly social posts to menus, vinyl decals and event production, and at One More I designed the brand book’s graphic side.' },
-      { title: '', text: 'I enjoy taking an idea and seeing how it works in practice. An identity changes when it leaves the screen and has to work on a package, in a publication or at an event. That raises questions the first sketch didn’t, and it’s the part of the process I find most interesting.' },
+      { title: '', text: 'I was a junior art director at Good Rebels. Now, at Mandala Group, I produce pieces for eight restaurant and nightlife brands, from the weekly social posts to menus, vinyl decals and event production. At One More I designed the graphic side of the brand book.' },
+      { title: '', text: 'I like to try another version even when the first one works. It\'s usually a small change, and the piece almost always gets better.' },
+      { title: '', text: 'This portfolio is built like a record collection: you pick a project and slide it out of its sleeve. I designed the signature too.' },
     ],
   },
 };
