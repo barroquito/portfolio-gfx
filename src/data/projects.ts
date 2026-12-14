@@ -309,16 +309,13 @@ export const projects: Project[] = [
 },
 {
     slug: 'sobre-mi', number: '', title: 'Sobre mí', subtitle: 'Una forma de mirar.',
-    description: 'Soy Jorge Pindado. Diseño desde la curiosidad y me interesa cómo una idea acaba tomando forma.',
+    description: 'Soy Jorge Pindado, diseñador gráfico en Madrid. Me gusta que las ideas funcionen más allá de la pantalla.',
     record: {color:'#ce3024',ink:'#f5f4ef',label:'JORGE PINDADO / DISEÑO GRÁFICO'},
     category: 'Personal', context: 'Jorge Pindado', scope: [], theme: 'personal', original: true,
-    intro: 'Soy Jorge Pindado, diseñador gráfico en Madrid. Me gusta entender de dónde sale una idea y seguir con ella hasta que se puede ver, tocar o usar.',
+    intro: 'Soy Jorge Pindado, diseñador gráfico en Madrid. Me muevo entre la dirección de arte y la producción: he trabajado en agencia y con marcas de restauración y ocio nocturno, y me gusta llevar una idea desde el primer boceto hasta la pieza final.',
     challenge: '', approach: '', contribution: '',
     story: [
-      {title:'', text:'Me reconozco en las ganas de probar otra versión aunque la primera ya funcione. A veces el cambio está en algo pequeño: mover un texto, bajar un poco la luz o quitar un elemento que lleva ahí desde el principio. Cuando acierto, la pieza se entiende mejor y se parece más a lo que quería decir.'},
-      {title:'', text:'Diseñé mi firma porque quería que mi nombre se sintiera mío también al verlo. En este portfolio me interesaba que elegir un trabajo tuviera algo del gesto de sacar un disco de su funda. Me gusta ese momento en el que puedes acercarte a un objeto y descubrir un detalle a tu ritmo. Es una forma de mirar que también intento llevar a mis proyectos.'},
-      {title:'', text:'En Good Rebels trabajé como director de arte junior. En Mandala Group ejecuto piezas para ocho marcas de restauración y ocio nocturno, interpretando el lenguaje de cada una. Hago desde las redes de cada semana hasta menús, vinilos y la producción de un evento, y en One More diseñé la parte gráfica del brandbook.'},
-      {title:'', text:'En el trabajo disfruto al pasar de una idea a sus aplicaciones. Una identidad cambia cuando sale de la pantalla y tiene que funcionar en un envase, una publicación o un evento. Ahí aparecen preguntas que el primer boceto no tenía, y esa parte del proceso es la que más me interesa.'},
+      {title:'', text:'Lo que aporto: ideas con una intención clara y una ejecución cuidada. Identidades, campañas, redes, impresos y activaciones, siempre con el lenguaje de cada marca y con plazos reales. Para mí un diseño funciona de verdad cuando sale de la pantalla y se convierte en un envase, una carta o una noche.'},
     ],
     gallery: []
   }

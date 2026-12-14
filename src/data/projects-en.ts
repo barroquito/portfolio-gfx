@@ -57,16 +57,13 @@ const copy: Partial<Record<string, ProjectCopy>> = {
   'sobre-mi': {
     title: 'About me',
     subtitle: 'A way of looking.',
-    description: 'I’m Jorge Pindado. Curiosity guides my work, and I’m interested in how an idea takes shape.',
-    intro: 'I’m Jorge Pindado, a graphic designer based in Madrid. I like to understand where an idea comes from and follow it until it becomes something you can see, touch or use.',
+    description: 'I’m Jorge Pindado, a graphic designer in Madrid. I like ideas that work beyond the screen.',
+    intro: 'I’m Jorge Pindado, a graphic designer based in Madrid. I move between art direction and production: I’ve worked in an agency and with restaurant and nightlife brands, and I like taking an idea from the first sketch to the finished piece.',
     challenge: '',
     approach: '',
     contribution: '',
     story: [
-      { title: '', text: 'I’m the kind of person who wants to try another version even when the first one works. Sometimes it’s a small change: shifting some text, dimming the light or removing something that’s been there from the start. When I get it right, the piece is easier to understand and closer to what I wanted to say.' },
-      { title: '', text: 'I designed my signature because I wanted my name to feel like mine when I saw it. In this portfolio, I wanted choosing a project to feel a little like slipping a record out of its sleeve. I like the moment when you can get close to an object and discover a detail at your own pace. It’s a way of looking that I try to bring to my projects, too.' },
-      { title: '', text: 'At Good Rebels, I worked as a junior art director. At Mandala Group I produce pieces for eight restaurant and nightlife brands, interpreting the language of each one. I do everything from the weekly social posts to menus, vinyl decals and event production, and at One More I designed the brand book’s graphic side.' },
-      { title: '', text: 'I enjoy taking an idea and seeing how it works in practice. An identity changes when it leaves the screen and has to work on a package, in a publication or at an event. That raises questions the first sketch didn’t, and it’s the part of the process I find most interesting.' },
+      { title: '', text: 'What I bring: ideas with a clear intention and careful execution. Identities, campaigns, social, print and activations, always in each brand’s own language and on real deadlines. To me a design really works when it leaves the screen and becomes a package, a menu or a night out.' },
     ],
   },
 };
