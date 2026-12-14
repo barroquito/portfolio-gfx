@@ -58,12 +58,12 @@ const copy: Partial<Record<string, ProjectCopy>> = {
     title: 'About me',
     subtitle: 'A way of looking.',
     description: 'I’m Jorge Pindado, a graphic designer in Madrid. I like ideas that work beyond the screen.',
-    intro: 'I’m Jorge Pindado, a graphic designer based in Madrid. I’ve worked in an agency and with restaurant and nightlife brands, from art direction to producing the final pieces.',
+    intro: 'I’m Jorge Pindado, a graphic designer based in Madrid. I move between art direction and production: I’ve worked in an agency and with restaurant and nightlife brands, and I like taking an idea from the first sketch to the finished piece.',
     challenge: '',
     approach: '',
     contribution: '',
     story: [
-      { title: '', text: 'I bring clear ideas and careful execution: identities, campaigns, social, print and activations, adapting to each brand’s language and to real deadlines. I like seeing a design work beyond the screen, on a package, a menu or at an event.' },
+      { title: '', text: 'What I bring: ideas with a clear intention and careful execution. Identities, campaigns, social, print and activations, always in each brand’s own language and on real deadlines. To me a design really works when it leaves the screen and becomes a package, a menu or a night out.' },
     ],
   },
 };

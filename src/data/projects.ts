@@ -312,10 +312,10 @@ export const projects: Project[] = [
     description: 'Soy Jorge Pindado, diseñador gráfico en Madrid. Me gusta que las ideas funcionen más allá de la pantalla.',
     record: {color:'#ce3024',ink:'#f5f4ef',label:'JORGE PINDADO / DISEÑO GRÁFICO'},
     category: 'Personal', context: 'Jorge Pindado', scope: [], theme: 'personal', original: true,
-    intro: 'Soy Jorge Pindado, diseñador gráfico en Madrid. He trabajado en agencia y con marcas de restauración y ocio nocturno, desde la dirección de arte hasta la producción de las piezas finales.',
+    intro: 'Soy Jorge Pindado, diseñador gráfico en Madrid. Me muevo entre la dirección de arte y la producción: he trabajado en agencia y con marcas de restauración y ocio nocturno, y me gusta llevar una idea desde el primer boceto hasta la pieza final.',
     challenge: '', approach: '', contribution: '',
     story: [
-      {title:'', text:'Aporto ideas claras y una ejecución cuidada: identidades, campañas, redes, impresos y activaciones, adaptándome al lenguaje de cada marca y a los plazos reales. Me gusta ver un diseño funcionando fuera de la pantalla, en un envase, una carta o un evento.'},
+      {title:'', text:'Lo que aporto: ideas con una intención clara y una ejecución cuidada. Identidades, campañas, redes, impresos y activaciones, siempre con el lenguaje de cada marca y con plazos reales. Para mí un diseño funciona de verdad cuando sale de la pantalla y se convierte en un envase, una carta o una noche.'},
     ],
     gallery: []
   }
