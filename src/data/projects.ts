@@ -309,15 +309,13 @@ export const projects: Project[] = [
 },
 {
     slug: 'sobre-mi', number: '', title: 'Sobre mí', subtitle: 'Una forma de mirar.',
-    description: 'Soy Jorge Pindado, diseñador gráfico en Madrid. Trabajo la identidad y sus aplicaciones.',
+    description: 'Soy Jorge Pindado, diseñador gráfico en Madrid. Me gusta que las ideas funcionen más allá de la pantalla.',
     record: {color:'#ce3024',ink:'#f5f4ef',label:'JORGE PINDADO / DISEÑO GRÁFICO'},
     category: 'Personal', context: 'Jorge Pindado', scope: [], theme: 'personal', original: true,
-    intro: 'Soy Jorge Pindado, diseñador gráfico en Madrid. Me interesa que una idea siga funcionando cuando sale de la pantalla: en un envase, una carta o un evento.',
+    intro: 'Soy Jorge Pindado, diseñador gráfico en Madrid. He trabajado en agencia y con marcas de restauración y ocio nocturno, desde la dirección de arte hasta la producción de las piezas finales.',
     challenge: '', approach: '', contribution: '',
     story: [
-      {title:'', text:'Fui director de arte junior en Good Rebels. Ahora, en Mandala Group, hago piezas para ocho marcas de restauración y ocio nocturno: desde las redes de cada semana hasta menús, vinilos y la producción de eventos. En One More diseñé la parte gráfica del brandbook.'},
-      {title:'', text:'Me gusta probar otra versión aunque la primera ya funcione. Suele ser un cambio pequeño y casi siempre la pieza mejora.'},
-      {title:'', text:'Este portfolio está pensado como una colección de discos: eliges un trabajo y lo sacas de su funda. La firma también la diseñé yo.'},
+      {title:'', text:'Aporto ideas claras y una ejecución cuidada: identidades, campañas, redes, impresos y activaciones, adaptándome al lenguaje de cada marca y a los plazos reales. Me gusta ver un diseño funcionando fuera de la pantalla, en un envase, una carta o un evento.'},
     ],
     gallery: []
   }
