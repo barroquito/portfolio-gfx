@@ -154,7 +154,12 @@ try {
     b.addEventListener('focus', () => body.dataset.state === 'home' && sc.hover(i));
     b.addEventListener('blur', () => sc.hover(null));
   });
-  stage.addEventListener('click', e => { const i = sc.pick(e.clientX, e.clientY); if (i !== null && body.dataset.state === 'home') go(i); });
+  stage.addEventListener('click', e => {
+    const i = sc.pick(e.clientX, e.clientY);
+    if (i !== null) { if (body.dataset.state === 'home') go(i); return; }
+    const at = sc.pickChassis(e.clientX, e.clientY); // easter egg: a new print soaks into the chassis, nothing on the page points to it
+    if (at) sc.nextFinish(at);
+  });
   addEventListener('scroll', () => sc.scroll(scrollY / innerHeight), { passive: true });
 } catch (err) {
   console.warn('WebGL unavailable, using the record list instead', err);
