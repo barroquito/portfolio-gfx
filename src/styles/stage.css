@@ -1,0 +1,189 @@
+/* "Prensaje de prueba": bone paper, ink black, one vermilion, grotesque + mono, one hand-made gesture per screen. */
+:root { --paper: #ece8df; --ink: #141312; --red: #e0391f; --mute: #8c877e; --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; --p: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; min-height: 100svh; background: var(--paper); color: var(--ink); font: 400 17px/1.55 'Inter Variable', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body[data-state='home'] { overflow: hidden; height: 100svh; }
+a { color: inherit; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.mono { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.skip { position: fixed; left: 1rem; top: -4rem; z-index: 50; padding: .6rem 1rem; background: var(--ink); color: var(--paper); }
+.skip:focus { top: 1rem; }
+
+#stage { position: fixed; inset: 0; z-index: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .8s ease; }
+.ready #stage canvas, .no-gl #stage canvas { opacity: 1; }
+
+/* the hand-made gestures are SVG masks tinted with currentColor */
+.hand { display: block; }
+.hand svg { display: block; width: 100%; height: 100%; }
+.hand g, .hand path { fill: currentColor; }
+
+.bar { position: fixed; z-index: 10; inset: 0 0 auto 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 1.1rem clamp(1rem, 3vw, 2.5rem); pointer-events: none; }
+.bar > * { pointer-events: auto; }
+.sig { grid-column: 2; width: clamp(64px, 6vw, 92px); aspect-ratio: 795 / 493; color: var(--ink); }
+.sig { display: block; }
+.sig .hand { width: 100%; aspect-ratio: 795 / 493; }
+.lang { grid-column: 3; justify-self: end; min-width: 44px; min-height: 44px; display: grid; place-items: center; font: 12px var(--mono); text-decoration: none; border: 1px solid var(--ink); border-radius: 50%; }
+.lang:hover { background: var(--ink); color: var(--paper); }
+
+.tag { position: fixed; left: 0; top: 0; z-index: 12; padding: .35rem .6rem; background: var(--ink); color: var(--paper); pointer-events: none; opacity: 0; transition: opacity .15s; white-space: nowrap; }
+.tag.on { opacity: 1; }
+
+/* shelf = the accessible list of records; also the whole UI when WebGL is missing */
+.shelf { position: fixed; z-index: 10; right: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; max-width: calc(100vw - 2rem); }
+.shelf ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
+.shelf button { min-height: 44px; padding: 0 .75rem; border: 1px solid transparent; background: transparent; font-size: 13px; }
+.shelf button .mono { color: var(--mute); margin-right: .35em; }
+.shelf button:hover, .shelf button[aria-pressed='true'] { border-color: var(--ink); }
+.shelf button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+.shelf button[aria-pressed='true'] .mono { color: var(--red); }
+.no-gl .shelf { inset: 30% 1rem auto 1rem; }
+.no-gl .shelf ul { flex-direction: column; align-items: flex-start; }
+.no-gl .shelf button { font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 700; }
+.no-gl .home-hint { display: none; }
+
+.back { position: fixed; z-index: 11; left: clamp(1rem, 3vw, 2.5rem); top: 1.1rem; min-height: 44px; padding: 0 1rem; background: var(--ink); color: var(--paper); border: 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.back:hover { background: var(--red); }
+
+/* case: left half, scrolls with the page while the deck stays docked right */
+.cases { pointer-events: none; } /* no stacking context: the text inside must blend with the page behind it */
+.case { width: min(44vw, 680px); margin-left: clamp(1rem, 3vw, 2.5rem); padding: 8rem 0 40vh; pointer-events: none; }
+.case > * { pointer-events: auto; }
+.case-head { margin-bottom: 4rem; }
+.code { width: 7.5rem; aspect-ratio: 729 / 307; color: var(--red); margin-bottom: 1rem; }
+.case h2 { margin: 0; font: 400 clamp(3.4rem, 7vw, 6.6rem)/.88 Anton, 'Inter Variable', sans-serif; letter-spacing: -.005em; text-transform: uppercase; position: relative; }
+.case h2.glitch { text-shadow: 3px 0 var(--red), -2px 0 rgba(20,19,18,.5); clip-path: inset(0 0 38% 0); transform: translateX(3px); }
+.lede { margin: 1rem 0 .75rem; font-size: clamp(1.15rem, 1.8vw, 1.5rem); line-height: 1.25; letter-spacing: -.01em; }
+.meta { margin: 1.1rem 0 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.copy { max-width: 34rem; margin-bottom: 3rem; }
+.copy h3, .chapter-title { margin: 0 0 .6rem; font: 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--red); }
+.copy p, .chapter-text { margin: 0 0 1rem; }
+.chapter { margin-top: 5rem; }
+.chapter-title { font-size: clamp(1.6rem, 3vw, 2.4rem); line-height: .95; letter-spacing: 0; font-family: Anton, 'Inter Variable', sans-serif; font-weight: 400; text-transform: uppercase; color: var(--ink); border-top: 2px solid var(--ink); padding-top: .8rem; }
+.chapter-text { max-width: 34rem; }
+.piece { margin: 0 0 2.5rem; }
+.piece img, .piece video { display: block; width: 100%; aspect-ratio: var(--ratio); object-fit: cover; background: #dcd7cb; }
+.piece figcaption { margin-top: .5rem; font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.end { margin-top: 6rem; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+
+/* reveal: a wipe from the left, like a squeegee pulling ink across; text just inks in */
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
+.reveal.in { opacity: 1; transform: none; }
+.piece.reveal { opacity: 1; transform: none; }
+.piece.reveal img, .piece.reveal video { clip-path: inset(0 100% 0 0); transition: clip-path .9s cubic-bezier(.65,0,.2,1), transform 1.1s cubic-bezier(.2,.7,.2,1), filter .9s .15s; }
+.piece.reveal.in img, .piece.reveal.in video { clip-path: inset(0); }
+.piece.reveal img, .piece.reveal video { transform: scale(1.06); filter: contrast(1.25) grayscale(.6); transition: clip-path .9s cubic-bezier(.65,0,.2,1), transform 1.1s cubic-bezier(.2,.7,.2,1), filter .9s .15s; mix-blend-mode: multiply; }
+.piece.reveal.in img, .piece.reveal.in video { transform: none; filter: none; mix-blend-mode: normal; }
+
+@media (max-width: 860px) {
+  .case { width: auto; margin-inline: 1rem; }
+  .cases { background: linear-gradient(var(--paper) 70%, transparent); }
+    [data-state='case'] .shelf { display: none; }
+  .shelf { left: 1rem; right: 1rem; }
+  .shelf ul { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
+  .piece.reveal, .piece.reveal img, .piece.reveal video { clip-path: none; transform: none; filter: none; mix-blend-mode: normal; }
+}
+
+body[data-state='case']::before, body[data-state='case']::after { content: ''; position: fixed; inset: 0 0 auto 0; height: 6.5rem; z-index: 90; pointer-events: none; background: linear-gradient(var(--paper) 40%, transparent); }
+body[data-state='case']::after { inset: auto 0 0 0; height: 5rem; z-index: 90; background: linear-gradient(transparent, var(--paper) 70%); }
+.shelf button { background: color-mix(in srgb, var(--paper) 80%, transparent); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.home-hint { pointer-events: none; position: fixed; z-index: 6; left: 50%; top: 7.5rem; translate: -50% 0; margin: 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); transition: opacity .4s; }
+[data-state='case'] .home-hint { opacity: 0; }
+
+/* loading screen: the mark inks in from the left, then the sheet lifts */
+.loader { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--paper); transition: opacity .7s ease .1s, visibility 0s .8s; }
+.loader .hand { width: clamp(140px, 18vw, 240px); aspect-ratio: 795 / 493; clip-path: inset(0 100% 0 0); animation: ink 1.1s cubic-bezier(.65,0,.2,1) .15s forwards; }
+@keyframes ink { to { clip-path: inset(0); } }
+.loaded .loader { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .loader .hand { clip-path: none; animation: none; } }
+
+
+.case:focus { outline: none; }
+
+
+/* All text: white, difference-blended, above everything. On the bone paper it reads as ink; over the deck and art it inverts. */
+.bar, .shelf, .back, .tag, .home-hint { color: #fff; mix-blend-mode: difference; z-index: 100; }
+.case-head, .copy, .chapter-title, .chapter-text, .piece figcaption, .end { position: relative; z-index: 100; color: #fff; mix-blend-mode: difference; }
+.piece img, .piece video { position: relative; z-index: 5; }
+.sig, .lang, .code, .copy h3, .chapter-title { color: #fff; }
+.lang { border-color: #fff; }
+.lang:hover { background: #fff; color: #000; }
+.shelf button { background: transparent; color: #fff; }
+.shelf button .mono, .shelf button[aria-pressed='true'] .mono { color: inherit; opacity: .6; }
+.shelf button:hover, .shelf button[aria-pressed='true'] { border-color: #fff; }
+.shelf button[aria-pressed='true'] { background: #fff; color: #000; }
+.back, .tag { background: #fff; color: #000; }
+.back:hover { background: #fff; text-decoration: underline; }
+.chapter-title { border-top-color: #fff; }
+.meta, .piece figcaption, .end, .home-hint { color: #fff; opacity: .6; }
+.case h2.glitch { text-shadow: 3px 0 #fff, -2px 0 rgba(255,255,255,.5); }
+body:not(.loaded) :is(.bar, .shelf, .home-hint) { visibility: hidden; }
+
+/* shelf buttons: an ink stroke is drawn under the title */
+.shelf button { position: relative; overflow: hidden; transition: color .2s, background .2s, border-color .2s; }
+.shelf button::after { content: ''; position: absolute; left: .75rem; right: .75rem; bottom: 9px; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.65,0,.2,1); }
+.shelf button:hover::after, .shelf button:focus-visible::after { transform: scaleX(1); }
+.shelf button:not([aria-pressed='true']):hover { border-color: transparent; }
+/* chapter titles go down misregistered, then settle into register */
+.chapter-title.reveal { text-shadow: .07em 0 currentColor; transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1), text-shadow .9s cubic-bezier(.2,.7,.2,1) .1s; }
+.chapter-title.reveal.in { text-shadow: 0 0 currentColor; }
+@media (prefers-reduced-motion: reduce) { .chapter-title.reveal, .shelf button, .shelf button::after { transition: none; } }
+
+/* portrait pieces pair up; the frame clips the parallax drift of the media inside it */
+.row.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.row.pair .piece { margin-bottom: 1.5rem; }
+.row.solo-tall { width: 50%; }
+.frame { overflow: hidden; }
+.frame img, .frame video { scale: 1.12; translate: 0 var(--py, 0%); }
+@media (prefers-reduced-motion: reduce) { .frame img, .frame video { scale: 1; translate: none; } }
+
+/* Detail colour. Most text here is difference-blended, so it is inked in --red-x, the complement of --red
+   against the paper: over the paper it prints exactly as --red (#ece8df - #0cafc0 = #e0391f). */
+:root { --red-x: #0cafc0; --cta: clamp(84px, 7vw, 112px); --sig: clamp(88px, 8.5vw, 128px); }
+.code, .copy h3 { color: var(--red-x); }
+/* the mark lives outside the blended bar so it keeps its true red over the art too */
+.sig { position: fixed; z-index: 101; top: 1.1rem; left: 50%; translate: -50% 0; width: var(--sig); color: var(--red); }
+.bar { min-height: calc(2.2rem + var(--sig) * .62); }
+body:not(.loaded) .sig { visibility: hidden; }
+.lang:hover, .back:hover { background: var(--red-x); border-color: var(--red-x); color: #000; text-decoration: none; }
+.shelf button::after { background: var(--red-x); }
+.shelf button[aria-pressed='true'] .mono { color: var(--red-x); opacity: 1; }
+.chapter-title.reveal { text-shadow: .07em 0 var(--red-x); }
+.chapter-title.reveal.in { text-shadow: 0 0 var(--red-x); }
+.case h2.glitch { text-shadow: 3px 0 var(--red-x), -2px 0 rgba(255,255,255,.5); }
+:is(.bar, .shelf, .case) :focus-visible, .back:focus-visible { outline-color: var(--red-x); }
+
+/* contact: the word circles the arrow on a slow loop; ink like the rest of the text, red on hover. A click opens the menu above it. */
+.contact-cta { position: fixed; z-index: 101; left: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; width: var(--cta); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; mix-blend-mode: difference; transition: color .3s; }
+.contact-cta svg { width: 100%; height: 100%; overflow: visible; }
+.contact-ring { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; fill: currentColor; transform-origin: 50px 50px; animation: contact-spin 14s linear infinite; }
+.contact-arrow { stroke: currentColor; stroke-width: 2.4; stroke-linecap: square; transform-origin: 50px 50px; transition: rotate .45s cubic-bezier(.2,.7,.2,1); }
+.contact-cta:is(:hover, :focus-visible), .contact-cta:has(+ :popover-open) { color: var(--red-x); }
+.contact-cta:is(:hover, :focus-visible) .contact-arrow, .contact-cta:has(+ :popover-open) .contact-arrow { rotate: 90deg; }
+@keyframes contact-spin { to { rotate: 360deg; } }
+.contact-menu { position: fixed; inset: auto auto calc(1.25rem + var(--cta) + .5rem) clamp(1rem, 3vw, 2.5rem); margin: 0; padding: 0; border: 0; background: none; color: #fff; mix-blend-mode: difference; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.contact-menu:popover-open { display: grid; justify-items: start; gap: .4rem; }
+/* same solid chip as the back button: ink with paper text, red when pointed at */
+.contact-menu a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; background: #fff; color: #000; text-decoration: none; transition: background .2s; }
+.contact-menu a:is(:hover, :focus-visible) { background: var(--red-x); outline-color: var(--red-x); }
+/* the chips rise out of the ring one after another, nearest first */
+.contact-menu:popover-open a { animation: chip-in .45s cubic-bezier(.2,.7,.2,1) backwards; }
+.contact-menu:popover-open a:first-child { animation-delay: .08s; }
+@keyframes chip-in { from { opacity: 0; translate: 0 14px; } }
+body:not(.loaded) .contact-cta { visibility: hidden; }
+@media (max-width: 860px) {
+  :root { --cta: 72px; }
+  .contact-cta, .contact-menu { left: 1rem; }
+  .shelf { left: calc(1.75rem + var(--cta)); }
+}
+@media (prefers-reduced-motion: reduce) { .contact-ring { animation: none; } }
+/* the bottom fade grows to sit under the contact ring, so it always reads on paper */
+body[data-state='case']::after { height: calc(var(--cta) + 3.5rem); background: linear-gradient(transparent, var(--paper) 55%); }

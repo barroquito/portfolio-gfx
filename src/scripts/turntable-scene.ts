@@ -14,7 +14,11 @@ export type TurntableScene = {
   /** Sleeve index (0 = JP-001) under the pointer, or null. */
   pick: (clientX: number, clientY: number) => number | null;
   hover: (index: number | null) => void;
-  /** Record of sleeve `index` goes onto the platter; the deck docks right and starts playing. */
+  /** True when the pointer is over the deck itself (not a sleeve). */
+  onDeck: (x: number, y: number) => boolean;
+  /** Decorative: the deck stirs (platter half turn, arm nudge) while the pointer rests on it. */
+  wake: (on: boolean) => void;
+  /** Record of sleeve `index` (-1 = JP-000, the record that starts on the platter) goes onto it; the deck docks right and starts playing. */
   select: (index: number) => Promise<void>;
   /** Back to the centred deck and the arc; the record stays on the platter. */
   close: () => Promise<void>;
@@ -29,6 +33,11 @@ export type TurntableScene = {
 
 const MODEL = '/models/tocadiscos-v2.glb';
 const CODES = ['JP-001', 'JP-002', 'JP-003', 'JP-004', 'JP-005'];
+// Record label colours, one per disc ("tintas de imprenta"); `light` flips the code ink to black.
+const LABEL: Record<string, { bg: string; light: boolean }> = {
+  'JP-001': { bg: '#E0391F', light: false }, 'JP-002': { bg: '#2C4A9E', light: false }, 'JP-003': { bg: '#E3B23C', light: true },
+  'JP-004': { bg: '#2F7D5B', light: false }, 'JP-005': { bg: '#E58AA6', light: true },
+};
 const RPM33 = (33.333 / 60) * Math.PI * 2;
 const LEAD_IN = 0.146; // stylus radius on a 12" record, metres
 /** Chassis finishes, cycled by clicking the plinth. null = the factory matte black. */
@@ -55,6 +64,8 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
   const target = new THREE.Vector3(0, 0.11, -0.16);
 
+  // Cover art loads beside the model, at full quality: the GLB's ETC1S copy smears type and fine lines.
+  const covers = CODES.map(code => new THREE.TextureLoader().loadAsync(`/images/sleeves/${code}.webp`).catch(() => null)); // a failed cover keeps the GLB one
   const ktx2 = new KTX2Loader().setTranscoderPath('/vendor/basis/').detectSupport(renderer);
   const gltf = await new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL);
   ktx2.dispose();
@@ -97,12 +108,13 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const restY = discCentre.y;
   const template = firstRecord.clone();
   const record0 = wrap(firstRecord);
+  record0.visible = false; // the deck starts empty; JP-000 comes out only when About me is picked
   root.add(record0);
   // Records for JP-001..005: same disc, label overlaid with Jorge's handwritten number.
   const records = await Promise.all(CODES.map(async code => {
     const g = wrap(template.clone());
     const label = new THREE.Mesh(new THREE.CircleGeometry(0.0505, 64),
-      new THREE.MeshStandardMaterial({ map: await labelTexture(code), roughness: 0.6 }));
+      new THREE.MeshStandardMaterial({ map: await labelTexture(code), roughness: 0.6, toneMapped: false, color: 0xcccccc })); // untoned, so the ink colours print true
     label.rotation.x = -Math.PI / 2;
     label.position.y = discBox.max.y - discCentre.y + 0.00005;
     g.add(label);
@@ -111,6 +123,20 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   }));
 
   const sleeves = CODES.map(code => need(`SLEEVE_${code}`));
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  await Promise.all(sleeves.map(async (s, i) => {
+    const tex = await covers[i];
+    if (!tex) return;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false; // glTF UV convention
+    tex.anisotropy = maxAniso;
+    const mat = (s as THREE.Mesh).material as THREE.MeshStandardMaterial;
+    mat.map?.dispose();
+    mat.map = tex;
+    mat.toneMapped = false; // AgX greys out printed colour; the art should read as printed
+    mat.color.setScalar(0.8); // without tone mapping the room light would push bone to white
+    mat.needsUpdate = true;
+  }));
   const crate = new THREE.Group();
   scene.add(crate);
   sleeves.forEach(s => crate.attach(s));
@@ -121,9 +147,9 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     p: new THREE.Vector3(-0.42, 0.002 + i * 0.0036, 0.06), r: new THREE.Euler(0, 0.12 * Math.sin(i * 2.3), 0, 'YXZ'),
   });
   const arcAt = (i: number) => {
-    const a = THREE.MathUtils.degToRad(-60 + i * 30);
+    const a = THREE.MathUtils.degToRad((i - (sleeves.length - 1) / 2) * 32); // 32° at r 0.6 leaves 0.32 m of chord for a 0.31 m sleeve
     const lean = THREE.MathUtils.degToRad(68); // leaning back like records propped in a crate
-    return { p: new THREE.Vector3(Math.sin(a) * 0.5 - 0.05, Math.sin(lean) * 0.157, -Math.cos(a) * 0.5 - 0.02),
+    return { p: new THREE.Vector3(Math.sin(a) * 0.6 - 0.05, Math.sin(lean) * 0.157, -Math.cos(a) * 0.6 - 0.02),
       r: new THREE.Euler(lean, -a, 0, 'YXZ') };
   };
   // While a record plays the collection slides out of frame, leaving the left half to the case.
@@ -144,6 +170,8 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   let playing = false;
   let spin = 0;
   let scrub = 0;
+  let nudge = 0; // decorative half turns from the hover
+  let awake = false;
   let dirty = true;
   let visible = true;
   let slowFrames = 0;
@@ -156,10 +184,12 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // keep ~0.95 m of table in frame on wide screens, more distance when narrow
-    const dist = 1.45 / Math.min(1, camera.aspect / 1.3);
+    const dist = 1.95 / Math.min(1, camera.aspect / 1.3);
     camera.position.set(0.18, 0.62, 0.95).normalize().multiplyScalar(dist).add(target);
     camera.lookAt(target);
-    camera.setViewOffset(w, h, -w * 0.24 * dock, 0, w, h);
+    // centred: dropped below the header logo; docked on desktop: lifted to mid-height, clear of the bottom fade (phones keep it low, under the text)
+    const lift = w > 860 ? 0.245 : 0;
+    camera.setViewOffset(w, h, -w * 0.24 * dock, h * (lift * dock - 0.07), w, h);
     camera.updateProjectionMatrix();
     invalidate();
   }
@@ -173,7 +203,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     if (!visible || document.hidden) return;
     if (playing) { spin += RPM33 * Math.min(deltaMs, 50) / 1000; dirty = true; }
     if (!dirty) return;
-    platter.rotation.y = -(spin + scrub);
+    platter.rotation.y = -(spin + scrub + nudge);
     renderer.render(scene, camera);
     dirty = false;
     // drop to DPR 1 if frames stay slow (≈ <45 fps for 1 s)
@@ -199,8 +229,8 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     return t;
   }
 
-  let current: THREE.Object3D = record0;
-  let currentIndex: number | null = null; // null = JP-000 (no sleeve)
+  let current: THREE.Object3D | null = null; // nothing on the platter yet
+  let currentIndex: number | null | undefined; // undefined = empty, null = JP-000 (no sleeve)
   let hovered: number | null = null;
   let busy = true; // until the arc is out
 
@@ -211,16 +241,41 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
+  const proxyNudge = { v: 0 };
+  tweened.push(proxyNudge);
+
+  function hitAt(x: number, y: number) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    // test the deck too, so a sleeve hidden behind it is not picked through it
+    // Raycaster ignores `visible`: the hidden dust cover and the shadow plane would swallow the sleeves behind them
+    const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
+    return raycaster.intersectObjects([...sleeves, root], true).find(h => h.object.name !== 'CONTACT_SHADOW' && shown(h.object));
+  }
+
   return {
     intro: async () => { await toLayout(arcAt, 0.07, 1.1); busy = false; },
 
+    onDeck(x, y) {
+      const h = hitAt(x, y);
+      return !!h && sleeves.indexOf(h.object) < 0;
+    },
+
+    wake(on) {
+      if (on === awake) return;
+      if (on && (busy || dock > 0 || playing)) return;
+      awake = on;
+      const to = restAngle + (playAngle - restAngle) * 0.14;
+      gsap.killTweensOf(arm.rotation);
+      gsap.to(arm.rotation, { y: on ? to : restAngle, duration: D(0.6), ease: 'power2.out', onUpdate: invalidate });
+      gsap.to(renderer, { toneMappingExposure: on ? 1.08 : 1, duration: D(0.6), onUpdate: invalidate });
+      if (on) gsap.to(proxyNudge, { v: proxyNudge.v + Math.PI, duration: D(1.4), ease: 'power2.out', onUpdate: () => { nudge = proxyNudge.v; invalidate(); } });
+    },
+
     pick(x, y) {
-      const r = renderer.domElement.getBoundingClientRect();
-      ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
-      raycaster.setFromCamera(ndc, camera);
-      // test the deck too, so a sleeve hidden behind it is not picked through it
-      const hit = raycaster.intersectObjects([...sleeves, root], true)[0];
-      const i = hit ? sleeves.indexOf(hit.object) : -1;
+      const h = hitAt(x, y);
+      const i = h ? sleeves.indexOf(h.object) : -1;
       return i < 0 ? null : i;
     },
 
@@ -229,30 +284,37 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       const prev = hovered;
       hovered = index;
       if (prev !== null) gsap.to(sleeves[prev].position, { y: arcAt(prev).p.y, duration: D(0.35), ease: 'power2.out', onUpdate: invalidate });
-      if (index !== null) gsap.to(sleeves[index].position, { y: arcAt(index).p.y + 0.03, duration: D(0.35), ease: 'power2.out', onUpdate: invalidate });
+      if (index !== null) gsap.to(sleeves[index].position, { y: arcAt(index).p.y + 0.07, duration: D(0.35), ease: 'power2.out', onUpdate: invalidate });
     },
 
     async select(index) {
-      if (busy || (index === currentIndex && dock === 1)) return;
+      const slot = index < 0 ? null : index; // null = JP-000
+      if (busy || (slot === currentIndex && dock === 1)) return;
       busy = true;
-      if (index === currentIndex) { // reopening the record already on the platter: only dock again
+      if (slot === currentIndex) { // reopening the record already on the platter: only dock again
         await Promise.all([setDock(1), toLayout(awayAt, 0.04, 0.7)]);
         busy = false;
         return;
       }
       hovered = null;
-      const sleeve = sleeves[index];
-      const next = records[index];
+      awake = false;
+      gsap.killTweensOf(arm.rotation);
+      gsap.to(renderer, { toneMappingExposure: 1, duration: D(0.3) });
+      // JP-000 has no sleeve: it comes back from where it left, beside the deck
+      const sleeve = slot === null ? { position: new THREE.Vector3(-0.6, 0.25, -0.3), rotation: new THREE.Euler(0, 0, 0) } : sleeves[slot];
+      const next = slot === null ? record0 : records[slot];
       const t = tl();
       // 1. arm back to rest, old record lifts off and leaves (into its sleeve, or away for JP-000)
       t.to(arm.rotation, { y: restAngle, duration: D(0.5), ease: 'power2.inOut' });
       const old = current;
       const oldIndex = currentIndex;
-      t.add(() => { crate.attach(old); playing = false; });
-      t.to(old.position, { y: '+=0.06', duration: D(0.35), ease: 'power2.out' });
-      const away = oldIndex === null ? new THREE.Vector3(-0.6, 0.25, -0.3) : sleeves[oldIndex].position.clone();
-      t.to(old.position, { x: away.x, y: away.y, z: away.z, duration: D(0.6), ease: 'power2.in' });
-      t.add(() => { old.visible = false; });
+      if (old) {
+        t.add(() => { crate.attach(old); playing = false; });
+        t.to(old.position, { y: '+=0.06', duration: D(0.35), ease: 'power2.out' });
+        const away = oldIndex === null ? new THREE.Vector3(-0.6, 0.25, -0.3) : sleeves[oldIndex!].position.clone();
+        t.to(old.position, { x: away.x, y: away.y, z: away.z, duration: D(0.6), ease: 'power2.in' });
+        t.add(() => { old.visible = false; });
+      }
       // 2. new record slides up out of its sleeve, flips flat and lands on the spindle
       t.add(() => {
         next.position.copy(sleeve.position);
@@ -266,11 +328,11 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       // 3. the collection packs away into the stack while the deck docks right
       t.add(() => { setDock(1); toLayout(awayAt, 0.04, 0.7); }, D(0.4));
       t.add(() => { platter.attach(next); });
-      t.to(arm.rotation, { y: playAngle, duration: D(0.8), ease: 'power2.inOut' });
+      t.to(arm.rotation, { y: playAngle, duration: D(0.9), ease: 'back.out(2.2)' }); // the stylus lands with a small bounce
       t.add(() => { playing = !reduced; });
       await t;
       current = next;
-      currentIndex = index;
+      currentIndex = slot;
       busy = false;
     },
 
@@ -355,7 +417,8 @@ async function labelTexture(code: string) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#ECE8DF';
+  const { bg, light } = LABEL[code];
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
   ctx.fillStyle = '#141312';
   ctx.beginPath();
@@ -366,7 +429,14 @@ async function labelTexture(code: string) {
   await img.decode();
   const w = size * 0.5;
   const h = (w * img.naturalHeight) / img.naturalWidth;
-  ctx.drawImage(img, (size - w) / 2, size * 0.62 - h / 2, w, h);
+  const ink = document.createElement('canvas'); // the code is black art: tint it bone on the dark labels
+  ink.width = ink.height = size;
+  const ic = ink.getContext('2d')!;
+  ic.drawImage(img, (size - w) / 2, size * 0.62 - h / 2, w, h);
+  ic.globalCompositeOperation = 'source-in';
+  ic.fillStyle = light ? '#141312' : '#ECE8DF';
+  ic.fillRect(0, 0, size, size);
+  ctx.drawImage(ink, 0, 0);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;

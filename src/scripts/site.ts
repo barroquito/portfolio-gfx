@@ -1,4 +1,5 @@
 import { localize, localizedPath } from '../data/language';
+import { lenis } from './smooth-scroll';
 
 const language = document.documentElement.lang === 'en' ? 'en' : 'es';
 const t = localize(language);
@@ -76,11 +77,11 @@ document.querySelectorAll<HTMLButtonElement>('.gallery-zoom').forEach(button => 
   lastFocus = button;
   image.src = button.dataset.src || ''; image.alt = button.dataset.alt || '';
   const caption = lightbox.querySelector('p'); if (caption) caption.textContent = image.alt;
-  lightbox.showModal(); document.body.style.overflow = 'hidden';
+  lightbox.showModal(); document.body.style.overflow = 'hidden'; lenis?.stop();
 }));
 lightbox?.querySelector('.lightbox-close')?.addEventListener('click', () => lightbox.close());
 lightbox?.addEventListener('click', event => { if (event.target === lightbox) { const box=lightbox.getBoundingClientRect(); if (event.clientX<box.left || event.clientX>box.right || event.clientY<box.top || event.clientY>box.bottom) lightbox.close(); } });
-lightbox?.addEventListener('close', () => { document.body.style.overflow = ''; lastFocus?.focus(); });
+lightbox?.addEventListener('close', () => { document.body.style.overflow = ''; lenis?.start(); lastFocus?.focus(); });
 
 const progressBar = document.querySelector<HTMLElement>('.scroll-progress');
 if (progressBar && !document.body.classList.contains('listening-room')) {
