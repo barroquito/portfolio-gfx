@@ -18,10 +18,10 @@ export type TurntableScene = {
   select: (index: number) => Promise<void>;
   /** Back to the centred deck and the arc; the record stays on the platter. */
   close: () => Promise<void>;
-  /** True when the pointer is over the chassis (click it to print the next finish). */
-  pickChassis: (clientX: number, clientY: number) => boolean;
-  /** Prints the next chassis finish across the plinth; resolves with its index in FINISHES. */
-  nextFinish: () => Promise<number>;
+  /** Point on the chassis under the pointer, or null. A hidden easter egg: nothing on the page points to it. */
+  pickChassis: (clientX: number, clientY: number) => THREE.Vector3 | null;
+  /** Ink of the next finish soaks outward from `at` (a point from pickChassis) until it covers the plinth. */
+  nextFinish: (at: THREE.Vector3) => Promise<number>;
   /** Scroll progress of the open case (0..1): scrubs the platter on top of its 33⅓ rpm. */
   scroll: (progress: number) => void;
   dispose: () => void;
@@ -286,10 +286,11 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       const r = renderer.domElement.getBoundingClientRect();
       ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
-      return raycaster.intersectObject(root, true)[0]?.object === chassis.mesh;
+      const hit = raycaster.intersectObject(root, true)[0];
+      return hit?.object === chassis.mesh ? hit.point : null;
     },
 
-    nextFinish: () => chassis.next(D(1.4), invalidate),
+    nextFinish: at => chassis.next(at, D(3), invalidate),
 
     scroll(progress) { scrub = progress * Math.PI * 4; invalidate(); },
 
@@ -374,8 +375,8 @@ async function labelTexture(code: string) {
 
 /**
  * Plinth finishes as tiling textures, box-projected in world metres (the deck never moves; docking
- * is a camera view offset). A change is "printed": the new layer sweeps across the plinth like a
- * squeegee pull, with a ragged ink edge and a slight misregistration that settles as it lands.
+ * is a camera view offset). A change soaks in like ink dropped on paper: it blooms from the clicked
+ * point with an irregular, fibrous edge, fast at first and slowing as it spreads.
  */
 function createChassisFinish(mesh: THREE.Mesh, renderer: THREE.WebGLRenderer) {
   const loader = new THREE.TextureLoader();
@@ -397,7 +398,7 @@ function createChassisFinish(mesh: THREE.Mesh, renderer: THREE.WebGLRenderer) {
   };
   const uniforms = {
     uFrom: { value: black as THREE.Texture }, uTo: { value: black as THREE.Texture },
-    uProgress: { value: 1 }, uTile: { value: 0.143 },
+    uProgress: { value: 1 }, uTile: { value: 0.143 }, uOrigin: { value: new THREE.Vector3() },
   };
   const material = (mesh.material as THREE.MeshStandardMaterial).clone();
   material.map = null; // the baked albedo is the black finish; the finish texture replaces it
@@ -408,23 +409,32 @@ function createChassisFinish(mesh: THREE.Mesh, renderer: THREE.WebGLRenderer) {
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWorldN = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D uFrom; uniform sampler2D uTo; uniform float uProgress; uniform float uTile;
+uniform sampler2D uFrom; uniform sampler2D uTo; uniform float uProgress; uniform float uTile; uniform vec3 uOrigin;
 varying vec3 vWorld; varying vec3 vWorldN;
-float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float h31(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float vnoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) { return 0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03) + 0.125 * vnoise(p * 4.1) + 0.0625 * vnoise(p * 8.3); }
 vec4 boxSample(sampler2D t, vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(8.0)); w /= w.x + w.y + w.z;
   return texture2D(t, p.zy / uTile) * w.x + texture2D(t, p.xz / uTile) * w.y + texture2D(t, p.xy / uTile) * w.z;
 }`)
       .replace('#include <map_fragment>', `
-// sweep runs left to right across the 42 cm plinth; the edge is ragged like ink off a squeegee
-float edge = mix(-0.24, 0.24, uProgress) + (h21(floor(vWorld.yz * 900.0)) - 0.5) * 0.006;
-float printed = 1.0 - smoothstep(edge - 0.004, edge, vWorld.x);
-// fresh ink lands 1.5 mm off register and settles as the pull finishes
-vec3 shift = vec3(0.0, 0.0, 0.0015 * (1.0 - uProgress));
+// ink bloom: distance from the click, pushed around by lumpy blots and paper fibres
+float d = distance(vWorld, uOrigin);
+float blot = fbm(vWorld * 28.0) - 0.5;
+float fibre = vnoise(vWorld * vec3(900.0, 900.0, 140.0)) - 0.5; // fibres run along the grain (z)
+float reach = uProgress * 0.62;
+float front = d + blot * 0.06 * smoothstep(0.0, 0.15, reach) + fibre * 0.004;
+float printed = 1.0 - smoothstep(reach - 0.003, reach + 0.001, front);
 vec4 fromC = boxSample(uFrom, vWorld, vWorldN);
-vec4 toC = boxSample(uTo, vWorld + shift, vWorldN);
-float wet = (1.0 - smoothstep(0.0, 0.03, edge - vWorld.x)) * printed * (1.0 - uProgress);
-diffuseColor.rgb *= mix(fromC.rgb, toC.rgb * (1.0 - 0.25 * wet), printed);
+vec4 toC = boxSample(uTo, vWorld, vWorldN);
+// ink pools darker just behind the front and dries back to its own colour
+float wet = printed * (1.0 - smoothstep(0.0, 0.025, reach - front)) * (1.0 - smoothstep(0.85, 1.0, uProgress));
+diffuseColor.rgb *= mix(fromC.rgb, toC.rgb * (1.0 - 0.3 * wet), printed);
 `)
       // the baked ORM keeps its AO in red: use it so the finishes sit in the same light
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -443,15 +453,17 @@ reflectedLight.indirectDiffuse *= 0.35 + 0.65 * texture2D(metalnessMap, vMetalne
 
   return {
     mesh,
-    next(duration: number, invalidate: () => void) {
+    next(at: THREE.Vector3, duration: number, invalidate: () => void) {
       if (running) return running;
       running = (async () => {
         const nextIndex = (current + 1) % FINISHES.length;
         const [from, to] = await Promise.all([texture(current), texture(nextIndex)]);
         uniforms.uFrom.value = from;
         uniforms.uTo.value = to;
+        uniforms.uOrigin.value.copy(at);
         uniforms.uProgress.value = 0;
-        await gsap.to(uniforms.uProgress, { value: 1, duration, ease: 'power1.inOut', onUpdate: invalidate }); // steady pull, like a squeegee
+        // fast at first, then creeping: how ink wicks through paper
+        await gsap.to(uniforms.uProgress, { value: 1, duration, ease: 'power2.out', onUpdate: invalidate });
         invalidate();
         current = nextIndex;
         localStorage.setItem(FINISH_KEY, String(current));
