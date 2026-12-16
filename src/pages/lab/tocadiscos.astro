@@ -49,9 +49,13 @@
       stage.addEventListener('pointermove', e => {
         const i = scene.pick(e.clientX, e.clientY);
         scene.hover(i);
-        stage.style.cursor = i === null ? '' : 'pointer';
+        stage.style.cursor = i === null ? '' : 'pointer'; // the chassis keeps a plain cursor: it is meant to be found
       });
-      stage.addEventListener('click', e => { const i = scene.pick(e.clientX, e.clientY); if (i !== null) choose(i); });
+      stage.addEventListener('click', e => {
+        const i = scene.pick(e.clientX, e.clientY);
+        if (i !== null) choose(i);
+        else { const at = scene.pickChassis(e.clientX, e.clientY); if (at) scene.nextFinish(at); }
+      });
       addEventListener('scroll', () => scene.scroll(scrollY / innerHeight));
     </script>
   </body>
