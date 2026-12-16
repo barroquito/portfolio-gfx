@@ -18,6 +18,10 @@ export type TurntableScene = {
   select: (index: number) => Promise<void>;
   /** Back to the centred deck and the arc; the record stays on the platter. */
   close: () => Promise<void>;
+  /** True when the pointer is over the chassis (click it to print the next finish). */
+  pickChassis: (clientX: number, clientY: number) => boolean;
+  /** Prints the next chassis finish across the plinth; resolves with its index in FINISHES. */
+  nextFinish: () => Promise<number>;
   /** Scroll progress of the open case (0..1): scrubs the platter on top of its 33⅓ rpm. */
   scroll: (progress: number) => void;
   dispose: () => void;
@@ -27,6 +31,13 @@ const MODEL = '/models/tocadiscos-v2.glb';
 const CODES = ['JP-001', 'JP-002', 'JP-003', 'JP-004', 'JP-005'];
 const RPM33 = (33.333 / 60) * Math.PI * 2;
 const LEAD_IN = 0.146; // stylus radius on a 12" record, metres
+/** Chassis finishes, cycled by clicking the plinth. null = the factory matte black. */
+export const FINISHES: { name: string; texture: string | null }[] = [
+  { name: 'Negro mate', texture: null },
+  { name: 'Registro', texture: '/textures/chasis/registro.webp' },
+  { name: 'Semitono', texture: '/textures/chasis/semitono.webp' },
+];
+const FINISH_KEY = 'jp-chassis-finish';
 
 export async function createTurntableScene(host: HTMLElement): Promise<TurntableScene> {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -60,6 +71,8 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   need('DUST_COVER_HINGE').visible = false; // the cover would sit inside the sleeve arc
   const shadow = need('CONTACT_SHADOW') as THREE.Mesh;
   (shadow.material as THREE.Material).depthWrite = false;
+
+  const chassis = createChassisFinish(need('PLINTH') as THREE.Mesh, renderer);
 
   // Vinyl: clearcoat plus circular anisotropy gives the moving groove highlight.
   const vinylSource = firstRecord.material as THREE.MeshStandardMaterial;
@@ -269,6 +282,15 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       busy = false;
     },
 
+    pickChassis(x, y) {
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      return raycaster.intersectObject(root, true)[0]?.object === chassis.mesh;
+    },
+
+    nextFinish: () => chassis.next(D(1.4), invalidate),
+
     scroll(progress) { scrub = progress * Math.PI * 4; invalidate(); },
 
     dispose() {
@@ -276,6 +298,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       ro.disconnect();
       io.disconnect();
       gsap.killTweensOf(tweened);
+      chassis.dispose();
       scene.traverse(o => {
         if (!(o instanceof THREE.Mesh)) return;
         o.geometry.dispose();
@@ -347,4 +370,100 @@ async function labelTexture(code: string) {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
+}
+
+/**
+ * Plinth finishes as tiling textures, box-projected in world metres (the deck never moves; docking
+ * is a camera view offset). A change is "printed": the new layer sweeps across the plinth like a
+ * squeegee pull, with a ragged ink edge and a slight misregistration that settles as it lands.
+ */
+function createChassisFinish(mesh: THREE.Mesh, renderer: THREE.WebGLRenderer) {
+  const loader = new THREE.TextureLoader();
+  const black = new THREE.DataTexture(new Uint8Array([17, 17, 17, 255]), 1, 1);
+  black.colorSpace = THREE.SRGBColorSpace;
+  black.needsUpdate = true;
+  const cache = new Map<number, Promise<THREE.Texture>>();
+  const texture = (i: number) => {
+    if (!cache.has(i)) {
+      const url = FINISHES[i].texture;
+      cache.set(i, url ? loader.loadAsync(url).then(t => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        return t;
+      }) : Promise.resolve(black));
+    }
+    return cache.get(i)!;
+  };
+  const uniforms = {
+    uFrom: { value: black as THREE.Texture }, uTo: { value: black as THREE.Texture },
+    uProgress: { value: 1 }, uTile: { value: 0.143 },
+  };
+  const material = (mesh.material as THREE.MeshStandardMaterial).clone();
+  material.map = null; // the baked albedo is the black finish; the finish texture replaces it
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vWorldN;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWorldN = normalize(mat3(modelMatrix) * objectNormal);');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform sampler2D uFrom; uniform sampler2D uTo; uniform float uProgress; uniform float uTile;
+varying vec3 vWorld; varying vec3 vWorldN;
+float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+vec4 boxSample(sampler2D t, vec3 p, vec3 n) {
+  vec3 w = pow(abs(n), vec3(8.0)); w /= w.x + w.y + w.z;
+  return texture2D(t, p.zy / uTile) * w.x + texture2D(t, p.xz / uTile) * w.y + texture2D(t, p.xy / uTile) * w.z;
+}`)
+      .replace('#include <map_fragment>', `
+// sweep runs left to right across the 42 cm plinth; the edge is ragged like ink off a squeegee
+float edge = mix(-0.24, 0.24, uProgress) + (h21(floor(vWorld.yz * 900.0)) - 0.5) * 0.006;
+float printed = 1.0 - smoothstep(edge - 0.004, edge, vWorld.x);
+// fresh ink lands 1.5 mm off register and settles as the pull finishes
+vec3 shift = vec3(0.0, 0.0, 0.0015 * (1.0 - uProgress));
+vec4 fromC = boxSample(uFrom, vWorld, vWorldN);
+vec4 toC = boxSample(uTo, vWorld + shift, vWorldN);
+float wet = (1.0 - smoothstep(0.0, 0.03, edge - vWorld.x)) * printed * (1.0 - uProgress);
+diffuseColor.rgb *= mix(fromC.rgb, toC.rgb * (1.0 - 0.25 * wet), printed);
+`)
+      // the baked ORM keeps its AO in red: use it so the finishes sit in the same light
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+#ifdef USE_METALNESSMAP
+reflectedLight.indirectDiffuse *= 0.35 + 0.65 * texture2D(metalnessMap, vMetalnessMapUv).r;
+#endif`);
+  };
+  material.customProgramCacheKey = () => 'chassis-finish';
+  material.color.set('#ffffff');
+  mesh.material = material;
+
+  const saved = Number(localStorage.getItem(FINISH_KEY));
+  let current = Number.isInteger(saved) && saved > 0 && saved < FINISHES.length ? saved : 0;
+  let running: Promise<number> | null = null;
+  texture(current).then(t => { uniforms.uFrom.value = uniforms.uTo.value = t; });
+
+  return {
+    mesh,
+    next(duration: number, invalidate: () => void) {
+      if (running) return running;
+      running = (async () => {
+        const nextIndex = (current + 1) % FINISHES.length;
+        const [from, to] = await Promise.all([texture(current), texture(nextIndex)]);
+        uniforms.uFrom.value = from;
+        uniforms.uTo.value = to;
+        uniforms.uProgress.value = 0;
+        await gsap.to(uniforms.uProgress, { value: 1, duration, ease: 'power1.inOut', onUpdate: invalidate }); // steady pull, like a squeegee
+        invalidate();
+        current = nextIndex;
+        localStorage.setItem(FINISH_KEY, String(current));
+        running = null;
+        return current;
+      })();
+      return running;
+    },
+    dispose() {
+      material.dispose();
+      black.dispose();
+      cache.forEach(p => p.then(t => t.dispose()));
+    },
+  };
 }
