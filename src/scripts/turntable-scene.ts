@@ -45,6 +45,7 @@ export const FINISHES: { name: string; texture: string | null }[] = [
   { name: 'Negro mate', texture: null },
   { name: 'Registro', texture: '/textures/chasis/registro.webp' },
   { name: 'Semitono', texture: '/textures/chasis/semitono.webp' },
+  { name: 'Sobreimpresión', texture: '/textures/chasis/sobreimpresion.webp' },
 ];
 const FINISH_KEY = 'jp-chassis-finish';
 
