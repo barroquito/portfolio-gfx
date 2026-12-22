@@ -8,9 +8,18 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
 
+/** The page's half of a transition. The scene places both on its own timeline, so text and deck share one clock. */
+export type PageMotion = {
+  /** The text on screen leaves, then the page swaps to the next state. */
+  out: gsap.core.Timeline;
+  /** The next text enters; NEEDLE seconds in, the stylus touches the record. */
+  in: gsap.core.Timeline;
+};
+export const NEEDLE = 0.55;
+
 export type TurntableScene = {
-  /** Stack unfolds into the arc around the deck (instant with reduced motion). */
-  intro: () => Promise<void>;
+  /** Stack unfolds into the arc around the deck; `instant` when the page opens straight on a case. */
+  intro: (instant: boolean) => Promise<void>;
   /** Sleeve index (0 = JP-001) under the pointer, or null. */
   pick: (clientX: number, clientY: number) => number | null;
   hover: (index: number | null) => void;
@@ -18,16 +27,18 @@ export type TurntableScene = {
   onDeck: (x: number, y: number) => boolean;
   /** Decorative: the deck stirs (platter half turn, arm nudge) while the pointer rests on it. */
   wake: (on: boolean) => void;
-  /** Record of sleeve `index` (-1 = JP-000, the record that starts on the platter) goes onto it; the deck docks right and starts playing. */
-  select: (index: number) => Promise<void>;
+  /** Record `index` (-1 = JP-000, which has no sleeve) goes onto the platter; the deck docks right and starts playing. */
+  select: (index: number, page: PageMotion) => Promise<void>;
   /** Back to the centred deck and the arc; the record stays on the platter. */
-  close: () => Promise<void>;
+  close: (page: PageMotion) => Promise<void>;
+  /** Fast-forward whatever is running: the visitor already asked for something else. */
+  hurry: () => void;
   /** Point on the chassis under the pointer, or null. A hidden easter egg: nothing on the page points to it. */
   pickChassis: (clientX: number, clientY: number) => THREE.Vector3 | null;
   /** Ink of the next finish soaks outward from `at` (a point from pickChassis) until it covers the plinth. */
   nextFinish: (at: THREE.Vector3) => Promise<number>;
-  /** Scroll progress of the open case (0..1): scrubs the platter on top of its 33⅓ rpm. */
-  scroll: (progress: number) => void;
+  /** Scrolling (in viewport heights) pushes the platter's speed, which then falls back to 33⅓ rpm. */
+  scroll: (delta: number) => void;
   dispose: () => void;
 };
 
@@ -39,6 +50,7 @@ const LABEL: Record<string, { bg: string; light: boolean }> = {
   'JP-004': { bg: '#2F7D5B', light: false }, 'JP-005': { bg: '#E58AA6', light: true },
 };
 const RPM33 = (33.333 / 60) * Math.PI * 2;
+const PUSH_FADE = 0.5; // seconds a scroll push takes to die down
 const LEAD_IN = 0.146; // stylus radius on a 12" record, metres
 /** Chassis finishes, cycled by clicking the plinth. null = the factory matte black. */
 export const FINISHES: { name: string; texture: string | null }[] = [
@@ -99,6 +111,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   };
   const platter = need('PLATTER');
   const arm = need('TONEARM_PIVOT');
+  arm.rotation.reorder('YXZ'); // swing first, then lift: x raises the stylus wherever the arm points
   const firstRecord = need('VINYL') as THREE.Mesh;
   need('DUST_COVER_HINGE').visible = false; // the cover would sit inside the sleeve arc
   const shadow = need('CONTACT_SHADOW') as THREE.Mesh;
@@ -140,6 +153,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     label.rotation.x = -Math.PI / 2;
     label.position.y = discBox.max.y - discCentre.y + 0.00005;
     g.add(label);
+    renderer.initTexture(label.material.map!); // a first upload mid-flight would drop a frame
     g.visible = false;
     return g;
   }));
@@ -177,6 +191,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   };
   // While a record plays the collection slides out of frame, leaving the left half to the case.
   const awayAt = (i: number) => { const t = stackAt(i); t.p.x -= 1.1; return t; };
+  const OFF = new THREE.Vector3(1.5, 0.3, -0.25); // out of frame on the right, centred or docked
   const place = (o: THREE.Object3D, t: { p: THREE.Vector3; r: THREE.Euler }) => {
     o.position.copy(t.p); o.rotation.copy(t.r);
   };
@@ -185,14 +200,16 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const spindle = platter.getWorldPosition(new THREE.Vector3());
   // Tonearm angle that puts the stylus on the lead-in groove, solved once.
   const restAngle = arm.rotation.y;
+  const downAngle = arm.rotation.x;
+  const upAngle = downAngle - 0.06; // ~13 mm at the stylus
   const playAngle = solveArm();
 
   // ---------- render loop: only while something moves ----------
   let dpr = Math.min(devicePixelRatio, 1.75);
   let dock = 0; // 0 centred, 1 docked right (via a frustum shift, so nothing in the scene moves)
-  let playing = false;
+  const motor = { v: 0 }; // 0 stopped .. 1 at 33⅓ rpm: the belt takes a moment to pull the platter up, and to let it go
+  let push = 0; // extra rad/s from scrolling
   let spin = 0;
-  let scrub = 0;
   let nudge = 0; // decorative half turns from the hover
   let awake = false;
   let dirty = true;
@@ -232,9 +249,11 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
 
   function tick(_t: number, deltaMs: number) {
     if (!visible || document.hidden) return;
-    if (playing) { spin += RPM33 * Math.min(deltaMs, 50) / 1000; dirty = true; }
+    const dt = Math.min(deltaMs, 50) / 1000;
+    if (motor.v > 0) { spin += motor.v * (RPM33 + push) * dt; dirty = true; }
+    push *= Math.exp(-dt / PUSH_FADE);
     if (!dirty) return;
-    platter.rotation.y = -(spin + scrub + nudge);
+    platter.rotation.y = -(spin + nudge);
     renderer.render(scene, camera);
     dirty = false;
     // drop to DPR 1 if frames stay slow (≈ <45 fps for 1 s)
@@ -244,19 +263,31 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   gsap.ticker.add(tick);
   // Every tween calls invalidate on update; this list is only for killing them on dispose.
   const tweened: object[] = [...sleeves.flatMap(s => [s.position, s.rotation]), ...records.flatMap(r => [r.position, r.rotation]),
-    record0.position, record0.rotation, arm.rotation];
+    motor, record0.position, record0.rotation, arm.rotation];
   const dockProxy = { v: 0 };
   tweened.push(dockProxy);
 
-  const tl = () => gsap.timeline({ onUpdate: invalidate });
   const D = (s: number) => (reduced ? 0 : s);
+  const MOVE = 'power3.inOut'; // everything that crosses the scene
 
-  function toLayout(layout: (i: number) => { p: THREE.Vector3; r: THREE.Euler }, stagger: number, duration: number) {
-    const t = tl();
-    sleeves.forEach((s, i) => {
-      const to = layout(i);
-      t.to(s.position, { x: to.p.x, y: to.p.y, z: to.p.z, duration: D(duration), ease: 'power3.inOut' }, D(i * stagger));
-      t.to(s.rotation, { x: to.r.x, y: to.r.y, z: to.r.z, duration: D(duration), ease: 'power3.inOut' }, D(i * stagger));
+  let running: gsap.core.Timeline | null = null;
+  /** Plays one transition to its end; with reduced motion it lands there at once. */
+  async function play(t: gsap.core.Timeline) {
+    busy = true;
+    running = t;
+    if (reduced) t.progress(1);
+    await t;
+    running = null;
+    busy = false;
+  }
+  const tl = () => gsap.timeline({ onUpdate: invalidate });
+
+  function toLayout(layout: (i: number) => { p: THREE.Vector3; r: THREE.Euler }, stagger: number, duration: number, only = sleeves) {
+    const t = gsap.timeline();
+    only.forEach((s, n) => {
+      const to = layout(sleeves.indexOf(s));
+      t.to(s.position, { x: to.p.x, y: to.p.y, z: to.p.z, duration, ease: MOVE }, n * stagger);
+      t.to(s.rotation, { x: to.r.x, y: to.r.y, z: to.r.z, duration, ease: MOVE }, n * stagger);
     });
     return t;
   }
@@ -266,9 +297,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   let hovered: number | null = null;
   let busy = true; // until the arc is out
 
-  function setDock(to: number) {
-    return gsap.to(dockProxy, { v: to, duration: D(0.9), ease: 'power3.inOut', onUpdate: () => { dock = dockProxy.v; aim(); } });
-  }
+  const setDock = (to: number) => gsap.to(dockProxy, { v: to, duration: 0.9, ease: MOVE, onUpdate: () => { dock = dockProxy.v; aim(); } });
 
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -287,7 +316,10 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   }
 
   return {
-    intro: async () => { await toLayout(arcAt, 0.07, 1.1); busy = false; },
+    intro(instant) {
+      if (instant) { sleeves.forEach((s, i) => place(s, arcAt(i))); invalidate(); busy = false; return Promise.resolve(); }
+      return play(tl().add(toLayout(arcAt, 0.07, 1.1), 0.5));
+    },
 
     onDeck(x, y) {
       const h = hitAt(x, y);
@@ -296,7 +328,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
 
     wake(on) {
       if (on === awake) return;
-      if (on && (busy || dock > 0 || playing)) return;
+      if (on && (busy || dock > 0 || motor.v > 0)) return;
       awake = on;
       const to = restAngle + (playAngle - restAngle) * 0.14;
       gsap.killTweensOf(arm.rotation);
@@ -319,62 +351,78 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       if (index !== null) gsap.to(sleeves[index].position, { y: arcAt(index).p.y + 0.07, duration: D(0.35), ease: 'power2.out', onUpdate: invalidate });
     },
 
-    async select(index) {
+    select(index, page) {
       const slot = index < 0 ? null : index; // null = JP-000
-      if (busy || (slot === currentIndex && dock === 1)) return;
-      busy = true;
-      if (slot === currentIndex) { // reopening the record already on the platter: only dock again
-        await Promise.all([setDock(1), toLayout(awayAt, 0.04, 0.7)]);
-        busy = false;
-        return;
-      }
+      const home = dock === 0;
+      const same = slot === currentIndex; // already on the platter: only the deck and the text move
       hovered = null;
       awake = false;
-      gsap.killTweensOf(arm.rotation);
+      gsap.killTweensOf([arm.rotation, ...sleeves.map(s => s.position)]); // a hover still settling
       gsap.to(renderer, { toneMappingExposure: 1, duration: D(0.3) });
-      // JP-000 has no sleeve: it comes back from where it left, beside the deck
-      const sleeve = slot === null ? { position: new THREE.Vector3(-0.6, 0.25, -0.3), rotation: new THREE.Euler(0, 0, 0) } : sleeves[slot];
-      const next = slot === null ? record0 : records[slot];
+
       const t = tl();
-      // 1. arm back to rest, old record lifts off and leaves (into its sleeve, or away for JP-000)
-      t.to(arm.rotation, { y: restAngle, duration: D(0.5), ease: 'power2.inOut' });
-      const old = current;
-      const oldIndex = currentIndex;
-      if (old) {
-        t.add(() => { crate.attach(old); playing = false; });
-        t.to(old.position, { y: '+=0.06', duration: D(0.35), ease: 'power2.out' });
-        const away = oldIndex === null ? new THREE.Vector3(-0.6, 0.25, -0.3) : sleeves[oldIndex!].position.clone();
-        t.to(old.position, { x: away.x, y: away.y, z: away.z, duration: D(0.6), ease: 'power2.in' });
-        t.add(() => { old.visible = false; });
+      t.add(page.out, 0);
+      const picked = home && !same && slot !== null ? sleeves[slot] : null;
+      if (home) {
+        t.add(toLayout(awayAt, 0.04, 0.7, sleeves.filter(s => s !== picked)), 0.1);
+        t.add(setDock(1), 0.3);
       }
-      // 2. new record slides up out of its sleeve, flips flat and lands on the spindle
+      if (same) {
+        t.add(page.in, home ? 0.75 : 0.3);
+        return play(t);
+      }
+      // the arm lifts, swings back and settles on its rest while the platter runs down
+      if (current) {
+        const old = current;
+        t.to(arm.rotation, { x: upAngle, duration: 0.15, ease: 'power2.out' }, 0);
+        t.to(arm.rotation, { y: restAngle, duration: 0.45, ease: 'power2.inOut' }, 0.08);
+        t.to(motor, { v: 0, duration: 0.4, ease: 'power2.out' }, 0);
+        // the old record lifts off and leaves on the right, away from the text
+        t.add(() => { crate.attach(old); }, 0.25);
+        t.add(gsap.timeline()
+          .to(old.position, { y: '+=0.16', duration: 0.6, ease: 'power2.out' }, 0)
+          .to(old.position, { x: OFF.x, z: 0.1, duration: 0.65, ease: 'power2.in' }, 0.05), 0.26);
+        t.add(() => { old.visible = false; }, 0.97);
+      }
+      // the new one slides up out of its sleeve, or comes in from the right over the one leaving
+      const next = slot === null ? record0 : records[slot];
+      const from = picked ? 0.1 : 0.35;
       t.add(() => {
-        next.position.copy(sleeve.position);
-        next.rotation.copy(sleeve.rotation);
+        next.position.copy(picked ? picked.position : OFF);
+        if (picked) next.rotation.copy(picked.rotation); else next.rotation.set(0.5, 0, -0.35);
         next.visible = true;
-      }, '<');
-      t.to(next.position, { y: sleeve.position.y + 0.33, duration: D(0.55), ease: 'power2.out' }, '<');
-      t.to(next.rotation, { x: 0, y: 0, z: 0, duration: D(0.6), ease: 'power2.inOut' }, '>-0.1');
-      t.to(next.position, { x: spindle.x, z: spindle.z, y: restY + 0.05, duration: D(0.6), ease: 'power2.inOut' }, '<');
-      t.to(next.position, { y: restY, duration: D(0.3), ease: 'power2.in' });
-      // 3. the collection packs away into the stack while the deck docks right
-      t.add(() => { setDock(1); toLayout(awayAt, 0.04, 0.7); }, D(0.4));
-      t.add(() => { platter.attach(next); });
-      t.to(arm.rotation, { y: playAngle, duration: D(0.9), ease: 'back.out(2.2)' }); // the stylus lands with a small bounce
-      t.add(() => { playing = !reduced; });
-      await t;
-      current = next;
-      currentIndex = slot;
-      busy = false;
+      }, from);
+      if (picked) {
+        const rise = arcAt(slot!);
+        const up = new THREE.Vector3(0, 0, -1).applyEuler(rise.r).multiplyScalar(0.33).add(rise.p); // along the sleeve, out of its mouth
+        t.to(next.position, { x: up.x, y: up.y, z: up.z, duration: 0.35, ease: 'power2.out' }, from + 0.01);
+        t.add(toLayout(awayAt, 0, 0.6, [picked]), 0.4);
+      }
+      const fly = picked ? 0.42 : from + 0.01;
+      const land = 0.95;
+      t.to(next.rotation, { x: 0, y: 0, z: 0, duration: land - fly, ease: 'power2.inOut' }, fly);
+      t.to(next.position, { x: spindle.x, z: spindle.z, duration: land - fly, ease: picked ? 'power2.inOut' : 'power2.out' }, fly);
+      t.to(next.position, { y: restY + 0.05, duration: land - fly, ease: 'power2.inOut' }, fly);
+      t.to(next.position, { y: restY, duration: 0.14, ease: 'power2.in' }, land);
+      const down = land + 0.15;
+      t.add(() => { platter.attach(next); current = next; currentIndex = slot; }, down);
+      t.to(motor, { v: reduced ? 0 : 1, duration: 0.9, ease: 'power2.inOut' }, down);
+      // the arm swings over and drops; the stylus hops once, barely
+      const touch = down + 0.35;
+      t.to(arm.rotation, { x: upAngle, duration: 0.15, ease: 'power2.out' }, down - 0.15);
+      t.to(arm.rotation, { y: playAngle, duration: 0.36, ease: 'power2.inOut' }, down - 0.1);
+      t.to(arm.rotation, { x: downAngle, duration: 0.12, ease: 'power2.in' }, touch - 0.12);
+      t.to(arm.rotation, { x: downAngle - 0.006, duration: 0.06, ease: 'power2.out', yoyo: true, repeat: 1 }, touch);
+      t.add(page.in, touch - NEEDLE);
+      return play(t);
     },
 
-    async close() {
-      if (busy) return;
-      busy = true;
-      scrub = 0;
-      await Promise.all([setDock(0), toLayout(arcAt, 0.05, 0.9)]);
-      busy = false;
+    close(page) {
+      // the sleeves are on their way before the last of the text is gone
+      return play(tl().add(page.out, 0).add(setDock(0), 0.1).add(toLayout(arcAt, 0.05, 0.8), 0.1));
     },
+
+    hurry() { running?.timeScale(3); },
 
     pickChassis(x, y) {
       const r = renderer.domElement.getBoundingClientRect();
@@ -386,7 +434,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
 
     nextFinish: at => chassis.next(at, D(3), redraw),
 
-    scroll(progress) { scrub = progress * Math.PI * 4; redraw(); },
+    scroll(delta) { if (!reduced) push = THREE.MathUtils.clamp(push + (delta * Math.PI * 4) / PUSH_FADE, -14, 14); },
 
     dispose() {
       gsap.ticker.remove(tick);
