@@ -44,11 +44,6 @@ export type TurntableScene = {
 
 const MODEL = '/models/tocadiscos-v2.glb';
 const CODES = ['JP-001', 'JP-002', 'JP-003', 'JP-004', 'JP-005'];
-// Record label colours, one per disc ("tintas de imprenta"); `light` flips the code ink to black.
-const LABEL: Record<string, { bg: string; light: boolean }> = {
-  'JP-001': { bg: '#E0391F', light: false }, 'JP-002': { bg: '#2C4A9E', light: false }, 'JP-003': { bg: '#E3B23C', light: true },
-  'JP-004': { bg: '#2F7D5B', light: false }, 'JP-005': { bg: '#E58AA6', light: true },
-};
 const RPM33 = (33.333 / 60) * Math.PI * 2;
 const PUSH_FADE = 0.5; // seconds a scroll push takes to die down
 const LEAD_IN = 0.146; // stylus radius on a 12" record, metres
@@ -149,16 +144,19 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const record0 = wrap(firstRecord);
   record0.visible = false; // the deck starts empty; JP-000 comes out only when About me is picked
   root.add(record0);
-  // Records for JP-001..005: same disc, label overlaid with Jorge's handwritten number.
+  // Records for JP-001..005: same disc, with the label that goes with its sleeve.
   const records = await Promise.all(CODES.map(async code => {
     const g = wrap(template.clone());
-    const label = new THREE.Mesh(new THREE.CircleGeometry(0.0505, 64),
-      printed(await labelTexture(code)));
+    g.visible = false;
+    const map = await new THREE.TextureLoader().loadAsync(`/images/labels/${code}.webp`).catch(() => null);
+    if (!map) return g; // a failed label must not take the scene down
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const label = new THREE.Mesh(new THREE.CircleGeometry(0.0505, 64), printed(map));
     label.rotation.x = -Math.PI / 2;
     label.position.y = discBox.max.y - discCentre.y + 0.00005;
     g.add(label);
-    renderer.initTexture(label.material.map!); // a first upload mid-flight would drop a frame
-    g.visible = false;
+    renderer.initTexture(map); // a first upload mid-flight would drop a frame
     return g;
   }));
 
@@ -501,38 +499,6 @@ function circularAnisotropy(size: number) {
   }
   const tex = new THREE.DataTexture(data, size, size);
   tex.needsUpdate = true;
-  return tex;
-}
-
-/** Bone label with Jorge's traced handwriting (public/brand/letra). */
-async function labelTexture(code: string) {
-  const size = 512;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
-  const { bg, light } = LABEL[code];
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = '#141312';
-  ctx.beginPath();
-  ctx.arc(size / 2, size / 2, size * 0.036, 0, Math.PI * 2); // spindle hole shadow
-  ctx.fill();
-  const img = new Image();
-  img.src = `/brand/letra/${code}.svg`;
-  await img.decode();
-  const w = size * 0.5;
-  const h = (w * img.naturalHeight) / img.naturalWidth;
-  const ink = document.createElement('canvas'); // the code is black art: tint it bone on the dark labels
-  ink.width = ink.height = size;
-  const ic = ink.getContext('2d')!;
-  ic.drawImage(img, (size - w) / 2, size * 0.62 - h / 2, w, h);
-  ic.globalCompositeOperation = 'source-in';
-  ic.fillStyle = light ? '#141312' : '#ECE8DF';
-  ic.fillRect(0, 0, size, size);
-  ctx.drawImage(ink, 0, 0);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
   return tex;
 }
 
