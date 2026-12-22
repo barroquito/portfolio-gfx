@@ -1,7 +1,7 @@
 // Home controller: turntable scene + case panel revealed by scroll. One page, no navigation.
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { createTurntableScene, type TurntableScene } from './turntable-scene';
+import { createTurntableScene, NEEDLE, type PageMotion, type TurntableScene } from './turntable-scene';
 import { lenis } from './smooth-scroll';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -24,10 +24,10 @@ let triggers: ScrollTrigger[] = [];
 let glitchAt = 0;
 let introDone: Promise<unknown> = Promise.resolve();
 
-// Rare, short printing fault on the heading: red plate slips for 140 ms.
-function glitch(el: Element, force = false) {
+// Rare, short printing fault: the red plate slips, then settles back into register.
+function glitch(el: Element) {
   const now = performance.now();
-  if (reduced || (!force && now - glitchAt < 2500)) return;
+  if (reduced || now - glitchAt < 2500) return;
   glitchAt = now;
   el.classList.add('glitch');
   setTimeout(() => el.classList.remove('glitch'), 140);
@@ -66,26 +66,72 @@ function mountCase(article: HTMLElement) {
   }));
 }
 
-// Navigation: the DOM follows the latest request at once; the scene catches up one step at a time,
-// so a fast double click or Escape mid-animation can never leave panel and platter out of step.
-let want = -2; // what the page shows: -2 collection, -1 About me, 0..4 sleeves
-let synced = -2; // what the scene last finished showing
+// Navigation: buttons and URL follow the latest request at once; text and scene move together on one timeline,
+// one step at a time, so a fast double click or Escape mid-animation can never leave panel and platter out of step.
+let want = -2; // latest request: -2 collection, -1 About me, 0..4 sleeves
+let synced = -2; // what page and scene last finished showing
 let pumping = false;
+let failed = false; // no WebGL: the text moves on its own
+let entering: gsap.core.Timeline | null = null;
+let lastY = 0;
 
 async function pump() {
-  if (pumping) return;
+  if (pumping || !(scene || failed)) return;
   pumping = true;
   try {
-    await introDone; // select() and close() ignore calls while the arc is still unfolding
-    while (scene && synced !== want) {
+    await introDone;
+    while (synced !== want) {
       const goal = want;
-      if (goal === -2) await scene.close(); else {
-        await scene.select(goal);
-        if (goal === want) glitch(cases[goal + 1].querySelector('h2')!, true); // the needle lands: the title flickers
-      }
-      synced = goal;
+      const page = pageMotion(goal);
+      entering = page.in;
+      if (!scene) {
+        const t = gsap.timeline().add(page.out).add(page.in);
+        if (reduced) t.progress(1);
+        await t;
+      } else if (goal === -2) await scene.close(page); else await scene.select(goal, page);
+      synced = entering ? goal : NaN; // cancelled on the way: its text never came in
     }
   } finally { pumping = false; }
+}
+
+// The squeegee: ink is pulled off, and laid on, from left to right. Percentages leave room for accents and overhang.
+const WIPE = { hidden: 'inset(-10% 105% -10% 0%)', shown: 'inset(-10% -5% -10% 0%)', gone: 'inset(-10% -5% -10% 105%)' };
+
+function pageMotion(goal: number): PageMotion {
+  const next = cases[goal + 1] as HTMLElement | undefined;
+  const leaving = cases.find(c => !c.hidden);
+  const out = gsap.timeline();
+  const enter = gsap.timeline();
+  // block by block: a clip on the whole article would isolate it and break the difference blending
+  const blocks = leaving ? [...leaving.querySelectorAll('.case-head, .copy, .chapter-title, .chapter-text, .frame, figcaption, .end')]
+    .filter(el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }) : [];
+  if (blocks.length) out.fromTo(blocks, { clipPath: WIPE.shown }, { clipPath: WIPE.gone, duration: 0.3, ease: 'power2.inOut' });
+  out.add(() => { swap(goal); blocks.forEach(el => ((el as HTMLElement).style.clipPath = '')); });
+  if (next) {
+    const h2 = next.querySelector('h2')!;
+    const head = [next.querySelector('.code'), h2, next.querySelector('.meta')];
+    out.add(() => { gsap.set(head, { clipPath: WIPE.hidden }); h2.classList.add('glitch'); });
+    enter.to(head, { clipPath: WIPE.shown, duration: 0.5, stagger: 0.06, ease: 'power3.inOut', clearProps: 'clipPath' }, 0);
+    enter.add(() => h2.classList.remove('glitch'), NEEDLE); // the needle lands: the title settles into register
+    enter.add(() => mountCase(next), NEEDLE - 0.2);
+  }
+  return { out, in: enter };
+}
+
+/** Shows the DOM of `target` (-2 = the collection). */
+function swap(target: number) {
+  const from = cases.findIndex(c => !c.hidden);
+  triggers.forEach(t => t.kill());
+  triggers = [];
+  cases.forEach((c, i) => (c.hidden = i !== target + 1));
+  if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); else scrollTo(0, 0);
+  lastY = 0; // the jump to the top is not a push on the platter
+  body.dataset.state = target === -2 ? 'home' : 'case';
+  if (target === -2) return shelf[from]?.focus({ preventScroll: true }); // back to the button that opened it
+  const article = cases[target + 1];
+  article.querySelectorAll('.reveal.in').forEach(el => el.classList.remove('in'));
+  ScrollTrigger.refresh();
+  article.focus({ preventScroll: true });
 }
 
 const hashOf = (i: number) => (i === -2 ? location.pathname + location.search : `#JP-00${i + 1}`);
@@ -94,28 +140,12 @@ const fromHash = (): number | null => (location.hash ? (location.hash.match(/^#J
 
 function go(target: number, push = true) {
   if (target === want) return;
-  const from = want;
   want = target;
   if (push) history.pushState(null, '', hashOf(target));
   tag.classList.remove('on');
-  triggers.forEach(t => t.kill());
-  triggers = [];
   shelf.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.open) === target)));
-  cases.forEach((c, i) => (c.hidden = i !== target + 1));
-  if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); else scrollTo(0, 0);
-  if (target === -2) {
-    body.dataset.state = 'home';
-    back.hidden = true;
-    shelf[from + 1]?.focus({ preventScroll: true }); // back to the button that opened it
-  } else {
-    const article = cases[target + 1];
-    article.querySelectorAll('.reveal.in').forEach(el => el.classList.remove('in'));
-    body.dataset.state = 'case';
-    back.hidden = false;
-    ScrollTrigger.refresh();
-    mountCase(article);
-    article.focus({ preventScroll: true });
-  }
+  back.hidden = target === -2;
+  if (pumping) { entering?.pause(); entering = null; scene?.hurry(); } // paused, not killed: removing it could leave its parent past the end, never completing
   pump();
 }
 
@@ -132,7 +162,7 @@ try {
   const sc = scene;
   body.classList.add('loaded', 'ready');
   document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
-  introDone = new Promise(r => setTimeout(r, reduced ? 0 : 500)).then(() => sc.intro());
+  introDone = sc.intro((fromHash() ?? -2) !== -2);
   stage.addEventListener('pointermove', e => {
     if (body.dataset.state !== 'home') return;
     const i = sc.pick(e.clientX, e.clientY);
@@ -160,12 +190,14 @@ try {
     const at = sc.pickChassis(e.clientX, e.clientY); // easter egg: a new print soaks into the chassis, nothing on the page points to it
     if (at) sc.nextFinish(at);
   });
-  addEventListener('scroll', () => sc.scroll(scrollY / innerHeight), { passive: true });
+  addEventListener('scroll', () => { sc.scroll((scrollY - lastY) / innerHeight); lastY = scrollY; }, { passive: true });
 } catch (err) {
   console.warn('WebGL unavailable, using the record list instead', err);
+  failed = true;
   body.classList.add('no-gl', 'ready', 'loaded');
   document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
 }
 
 const first = fromHash();
 if (first !== null && first !== -2) go(first, false);
+pump(); // anything asked for while the scene was loading
