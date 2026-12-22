@@ -135,7 +135,10 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     mat.map?.dispose();
     mat.map = tex;
     mat.toneMapped = false; // AgX greys out printed colour; the art should read as printed
-    mat.color.setScalar(0.8); // without tone mapping the room light would push bone to white
+    // mostly self-lit: room light alone turned the same bone paper grey on one sleeve and white on the next
+    mat.emissiveMap = tex;
+    mat.emissive.setScalar(0.72);
+    mat.color.setScalar(0.2);
     mat.needsUpdate = true;
   }));
   const crate = new THREE.Group();
