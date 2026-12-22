@@ -52,12 +52,15 @@ const LABEL: Record<string, { bg: string; light: boolean }> = {
 const RPM33 = (33.333 / 60) * Math.PI * 2;
 const PUSH_FADE = 0.5; // seconds a scroll push takes to die down
 const LEAD_IN = 0.146; // stylus radius on a 12" record, metres
-/** Chassis finishes, cycled by clicking the plinth. null = the factory matte black. */
-export const FINISHES: { name: string; texture: string | null }[] = [
+/** Chassis finishes, cycled by clicking the plinth. null = the factory matte black. `dark`: the printed legends turn black to read on it. */
+export const FINISHES: { name: string; texture: string | null; dark?: boolean }[] = [
   { name: 'Negro mate', texture: null },
-  { name: 'Registro', texture: '/textures/chasis/registro.webp' },
-  { name: 'Semitono', texture: '/textures/chasis/semitono.webp' },
-  { name: 'Sobreimpresión', texture: '/textures/chasis/sobreimpresion.webp' },
+  { name: 'Rodeo', texture: '/textures/chasis/rodeo.webp' },
+  { name: 'Trazo', texture: '/textures/chasis/trazo.webp' },
+  { name: 'Tachón', texture: '/textures/chasis/tachon.webp', dark: true },
+  { name: 'Pegatinas', texture: '/textures/chasis/pegatinas.webp' },
+  { name: 'Cercos', texture: '/textures/chasis/cercos.webp', dark: true },
+  { name: 'Registro', texture: '/textures/chasis/registro.webp', dark: true },
 ];
 const FINISH_KEY = 'jp-chassis-finish';
 
@@ -117,7 +120,8 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const shadow = need('CONTACT_SHADOW') as THREE.Mesh;
   (shadow.material as THREE.Material).depthWrite = false;
 
-  const chassis = createChassisFinish(need('PLINTH') as THREE.Mesh, renderer);
+  const chassis = createChassisFinish(need('PLINTH') as THREE.Mesh,
+    [need('SILKSCREEN_CONTROLS'), need('SILKSCREEN_POWER')] as THREE.Mesh[], renderer);
 
   // Vinyl: clearcoat plus circular anisotropy gives the moving groove highlight.
   const vinylSource = firstRecord.material as THREE.MeshStandardMaterial;
@@ -533,11 +537,11 @@ async function labelTexture(code: string) {
 }
 
 /**
- * Plinth finishes as tiling textures, box-projected in world metres (the deck never moves; docking
- * is a camera view offset). A change soaks in like ink dropped on paper: it blooms from the clicked
+ * Plinth finishes as one unfolded sheet each, wrapped over the edges in world metres (the deck never
+ * moves; docking is a camera view offset). A change soaks in like ink dropped on paper: it blooms from the clicked
  * point with an irregular, fibrous edge, fast at first and slowing as it spreads.
  */
-function createChassisFinish(mesh: THREE.Mesh, renderer: THREE.WebGLRenderer) {
+function createChassisFinish(mesh: THREE.Mesh, legends: THREE.Mesh[], renderer: THREE.WebGLRenderer) {
   const loader = new THREE.TextureLoader();
   const black = new THREE.DataTexture(new Uint8Array([20, 20, 20, 255]), 1, 1);
   black.colorSpace = THREE.SRGBColorSpace;
@@ -548,27 +552,32 @@ function createChassisFinish(mesh: THREE.Mesh, renderer: THREE.WebGLRenderer) {
       const url = FINISHES[i].texture;
       cache.set(i, url ? loader.loadAsync(url).then(t => {
         t.colorSpace = THREE.SRGBColorSpace;
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+        renderer.initTexture(t);
         return t;
       }) : Promise.resolve(black));
     }
     return cache.get(i)!;
   };
+  const box = new THREE.Box3().setFromObject(mesh);
   const uniforms = {
     uFrom: { value: black as THREE.Texture }, uTo: { value: black as THREE.Texture },
-    uProgress: { value: 1 }, uTile: { value: 0.143 }, uOrigin: { value: new THREE.Vector3() },
+    uProgress: { value: 1 }, uOrigin: { value: new THREE.Vector3() },
+    uMin: { value: box.min }, uMax: { value: box.max },
+    uDarkFrom: { value: 0 }, uDarkTo: { value: 0 },
   };
   const material = (mesh.material as THREE.MeshStandardMaterial).clone();
   material.map = null; // the baked albedo is the black finish; the finish texture replaces it
-  material.onBeforeCompile = shader => {
+  // plinth and printed legends run the same bloom, so the ink front crosses both as one
+  const soak = (map: string) => (shader: THREE.WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vWorldN;')
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWorldN = normalize(mat3(modelMatrix) * objectNormal);');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D uFrom; uniform sampler2D uTo; uniform float uProgress; uniform float uTile; uniform vec3 uOrigin;
+uniform sampler2D uFrom; uniform sampler2D uTo; uniform float uProgress; uniform vec3 uOrigin;
+uniform vec3 uMin; uniform vec3 uMax; uniform float uDarkFrom; uniform float uDarkTo;
 varying vec3 vWorld; varying vec3 vWorldN;
 float h31(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vnoise(vec3 p) {
@@ -577,9 +586,13 @@ float vnoise(vec3 p) {
              mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 float fbm(vec3 p) { return 0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03) + 0.125 * vnoise(p * 4.1) + 0.0625 * vnoise(p * 8.3); }
-vec4 boxSample(sampler2D t, vec3 p, vec3 n) {
+// the sheet is 504 x 434 mm, centred on the plinth: s in metres, x right, y toward the front
+vec4 sheet(sampler2D t, vec2 s) { return texture2D(t, vec2(0.5 + s.x / 0.504, 0.5 - s.y / 0.434)); }
+vec4 wrapSample(sampler2D t, vec3 p, vec3 n) {
   vec3 w = pow(abs(n), vec3(8.0)); w /= w.x + w.y + w.z;
-  return texture2D(t, p.zy / uTile) * w.x + texture2D(t, p.xz / uTile) * w.y + texture2D(t, p.xy / uTile) * w.z;
+  vec3 q = p - 0.5 * (uMin + uMax), h = 0.5 * (uMax - uMin);
+  float drop = uMax.y - p.y; // side faces carry the top art on, down past the edge
+  return sheet(t, vec2(sign(n.x) * (h.x + drop), q.z)) * w.x + sheet(t, q.xz) * w.y + sheet(t, vec2(q.x, sign(n.z) * (h.z + drop))) * w.z;
 }`)
       .replace('#include <map_fragment>', `
 // ink bloom: distance from the click, pushed around by lumpy blots and paper fibres
@@ -589,25 +602,36 @@ float fibre = vnoise(vWorld * vec3(900.0, 900.0, 140.0)) - 0.5; // fibres run al
 float reach = uProgress * 0.62;
 float front = d + blot * 0.06 * smoothstep(0.0, 0.15, reach) + fibre * 0.004;
 float printed = 1.0 - smoothstep(reach - 0.003, reach + 0.001, front);
-vec4 fromC = boxSample(uFrom, vWorld, vWorldN);
-vec4 toC = boxSample(uTo, vWorld, vWorldN);
-// ink pools darker just behind the front and dries back to its own colour
-float wet = printed * (1.0 - smoothstep(0.0, 0.025, reach - front)) * (1.0 - smoothstep(0.85, 1.0, uProgress));
-diffuseColor.rgb *= mix(fromC.rgb, toC.rgb * (1.0 - 0.3 * wet), printed);
-`)
+${map}`)
       // the baked ORM keeps its AO in red: use it so the finishes sit in the same light
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 #ifdef USE_METALNESSMAP
 reflectedLight.indirectDiffuse *= 0.35 + 0.65 * texture2D(metalnessMap, vMetalnessMapUv).r;
 #endif`);
   };
+  material.onBeforeCompile = soak(`
+vec4 fromC = wrapSample(uFrom, vWorld, vWorldN);
+vec4 toC = wrapSample(uTo, vWorld, vWorldN);
+// ink pools darker just behind the front and dries back to its own colour
+float wet = printed * (1.0 - smoothstep(0.0, 0.025, reach - front)) * (1.0 - smoothstep(0.85, 1.0, uProgress));
+diffuseColor.rgb *= mix(fromC.rgb, toC.rgb * (1.0 - 0.3 * wet), printed);
+`);
   material.customProgramCacheKey = () => 'chassis-finish';
   material.color.set('#d4d4d4'); // full white under the lamp blew the colour finishes out to neon
   mesh.material = material;
+  const legend = (legends[0].material as THREE.MeshStandardMaterial).clone();
+  legend.onBeforeCompile = soak(`
+#include <map_fragment>
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.007), mix(uDarkFrom, uDarkTo, printed));
+`);
+  legend.customProgramCacheKey = () => 'chassis-legend';
+  legends.forEach(l => { l.material = legend; });
 
   const saved = Number(localStorage.getItem(FINISH_KEY));
   let current = Number.isInteger(saved) && saved > 0 && saved < FINISHES.length ? saved : 0;
   let running: Promise<number> | null = null;
+  const dark = (i: number) => Number(!!FINISHES[i].dark);
+  uniforms.uDarkFrom.value = uniforms.uDarkTo.value = dark(current);
   texture(current).then(t => { uniforms.uFrom.value = uniforms.uTo.value = t; });
 
   return {
@@ -619,6 +643,8 @@ reflectedLight.indirectDiffuse *= 0.35 + 0.65 * texture2D(metalnessMap, vMetalne
         const [from, to] = await Promise.all([texture(current), texture(nextIndex)]);
         uniforms.uFrom.value = from;
         uniforms.uTo.value = to;
+        uniforms.uDarkFrom.value = dark(current);
+        uniforms.uDarkTo.value = dark(nextIndex);
         uniforms.uOrigin.value.copy(at);
         uniforms.uProgress.value = 0;
         // fast at first, then creeping: how ink wicks through paper
@@ -633,6 +659,7 @@ reflectedLight.indirectDiffuse *= 0.35 + 0.65 * texture2D(metalnessMap, vMetalne
     },
     dispose() {
       material.dispose();
+      legend.dispose();
       black.dispose();
       cache.forEach(p => p.then(t => t.dispose()));
     },
