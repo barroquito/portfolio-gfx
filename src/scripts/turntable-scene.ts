@@ -53,14 +53,34 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping; // AgX lifted the blacks to grey
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.VSMShadowMap;
+  renderer.shadowMap.autoUpdate = false; // invalidate() asks for it: a spinning record casts the same shadow all the way round
   host.append(renderer.domElement);
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.9;
+  scene.environmentIntensity = 0.85;
   pmrem.dispose();
+
+  // One warm lamp up and to the left; the page's paper brightens on the same side (stage.css).
+  const key = new THREE.DirectionalLight(0xfff4e8, 2.3);
+  key.position.set(-1.3, 1.9, 1.1);
+  key.target.position.set(0, 0, -0.2);
+  key.castShadow = true;
+  key.shadow.mapSize.set(768, 768);
+  key.shadow.radius = 4.5;
+  key.shadow.blurSamples = 8;
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.004;
+  Object.assign(key.shadow.camera, { left: -1.3, right: 1.3, top: 1.2, bottom: -1.2, near: 0.5, far: 5 });
+  // The table is the page itself: only the shadow is drawn, over the HTML paper.
+  const table = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: 0x2a1a10, opacity: 0.26, depthWrite: false }));
+  table.rotation.x = -Math.PI / 2;
+  table.receiveShadow = true;
+  scene.add(key, key.target, table);
 
   const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
   const target = new THREE.Vector3(0, 0.11, -0.16);
@@ -92,6 +112,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     map: vinylSource.map, normalMap: vinylSource.normalMap, roughnessMap: vinylSource.roughnessMap,
     roughness: 1, metalness: 0, clearcoat: 0.2, clearcoatRoughness: 0.35,
     anisotropy: 0.7, anisotropyMap: circularAnisotropy(256),
+    envMap: scene.environment, envMapIntensity: 0.4, // the lamp draws the sheen; the room's six panels made it look like a CD
   });
   firstRecord.material = vinyl;
 
@@ -115,7 +136,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   const records = await Promise.all(CODES.map(async code => {
     const g = wrap(template.clone());
     const label = new THREE.Mesh(new THREE.CircleGeometry(0.0505, 64),
-      new THREE.MeshStandardMaterial({ map: await labelTexture(code), roughness: 0.6, toneMapped: false, color: 0xcccccc })); // untoned, so the ink colours print true
+      printed(await labelTexture(code)));
     label.rotation.x = -Math.PI / 2;
     label.position.y = discBox.max.y - discCentre.y + 0.00005;
     g.add(label);
@@ -131,20 +152,18 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.flipY = false; // glTF UV convention
     tex.anisotropy = maxAniso;
-    const mat = (s as THREE.Mesh).material as THREE.MeshStandardMaterial;
-    mat.map?.dispose();
-    mat.map = tex;
-    mat.toneMapped = false; // AgX greys out printed colour; the art should read as printed
-    // mostly self-lit: room light alone turned the same bone paper grey on one sleeve and white on the next
-    mat.emissiveMap = tex;
-    mat.emissive.setScalar(0.72);
-    mat.color.setScalar(0.2);
-    mat.needsUpdate = true;
+    const mesh = s as THREE.Mesh;
+    const old = mesh.material as THREE.MeshStandardMaterial;
+    old.map?.dispose();
+    old.dispose();
+    mesh.material = printed(tex);
   }));
   const crate = new THREE.Group();
   scene.add(crate);
   sleeves.forEach(s => crate.attach(s));
   records.forEach(r => crate.add(r));
+  // see-through parts (silkscreen, contact shadow, table) would cast solid rectangles
+  scene.traverse(o => { if (o instanceof THREE.Mesh && !o.material.transparent) o.castShadow = o.receiveShadow = true; });
 
   // Layouts: a flat stack left of the deck, and a standing arc behind it.
   const stackAt = (i: number) => ({
@@ -179,13 +198,21 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   let dirty = true;
   let visible = true;
   let slowFrames = 0;
-  const invalidate = () => { dirty = true; };
+  const redraw = () => { dirty = true; };
+  const invalidate = () => { redraw(); renderer.shadowMap.needsUpdate = true; };
 
   function resize() {
     const w = host.clientWidth || 1;
     const h = host.clientHeight || 1;
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
+    aim();
+    invalidate(); // a resized canvas is blank until the next frame
+  }
+  /** Camera framing alone: docking runs it every frame, and setSize would rebuild the canvas buffer each time. */
+  function aim() {
+    const w = host.clientWidth || 1;
+    const h = host.clientHeight || 1;
     camera.aspect = w / h;
     // keep ~0.95 m of table in frame on wide screens, more distance when narrow
     const dist = 1.95 / Math.min(1, camera.aspect / 1.3);
@@ -195,7 +222,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     const lift = w > 860 ? 0.245 : 0;
     camera.setViewOffset(w, h, -w * 0.24 * dock, h * (lift * dock - 0.07), w, h);
     camera.updateProjectionMatrix();
-    invalidate();
+    redraw();
   }
   const ro = new ResizeObserver(resize);
   ro.observe(host);
@@ -213,6 +240,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     // drop to DPR 1 if frames stay slow (≈ <45 fps for 1 s)
     if (dpr > 1 && deltaMs > 22) { if (++slowFrames > 60) { dpr = 1; resize(); } } else slowFrames = 0;
   }
+  await renderer.compileAsync(scene, camera); // hidden records too, so the first pick does not stall on shaders
   gsap.ticker.add(tick);
   // Every tween calls invalidate on update; this list is only for killing them on dispose.
   const tweened: object[] = [...sleeves.flatMap(s => [s.position, s.rotation]), ...records.flatMap(r => [r.position, r.rotation]),
@@ -239,7 +267,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   let busy = true; // until the arc is out
 
   function setDock(to: number) {
-    return gsap.to(dockProxy, { v: to, duration: D(0.9), ease: 'power3.inOut', onUpdate: () => { dock = dockProxy.v; resize(); } });
+    return gsap.to(dockProxy, { v: to, duration: D(0.9), ease: 'power3.inOut', onUpdate: () => { dock = dockProxy.v; aim(); } });
   }
 
   const raycaster = new THREE.Raycaster();
@@ -356,9 +384,9 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       return hit?.object === chassis.mesh ? hit.point : null;
     },
 
-    nextFinish: at => chassis.next(at, D(3), invalidate),
+    nextFinish: at => chassis.next(at, D(3), redraw),
 
-    scroll(progress) { scrub = progress * Math.PI * 4; invalidate(); },
+    scroll(progress) { scrub = progress * Math.PI * 4; redraw(); },
 
     dispose() {
       gsap.ticker.remove(tick);
@@ -375,6 +403,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
         }
       });
       scene.environment?.dispose();
+      key.dispose(); // its shadow map
       renderer.dispose();
       renderer.domElement.remove();
     },
@@ -395,6 +424,14 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     arm.rotation.y = restAngle;
     return best;
   }
+}
+
+/**
+ * Ink on uncoated paper (sleeves, record labels): no glare greying the blacks, untoned so the inks print true,
+ * and mostly self-lit so the same bone paper matches from sleeve to sleeve. The lamp only adds shading and shadows.
+ */
+function printed(map: THREE.Texture) {
+  return new THREE.MeshLambertMaterial({ map, color: 0x898989, emissiveMap: map, emissive: 0xf3f3f3, toneMapped: false });
 }
 
 /** Tangential direction everywhere: the highlight runs round the grooves, not across them. */
@@ -454,7 +491,7 @@ async function labelTexture(code: string) {
  */
 function createChassisFinish(mesh: THREE.Mesh, renderer: THREE.WebGLRenderer) {
   const loader = new THREE.TextureLoader();
-  const black = new THREE.DataTexture(new Uint8Array([17, 17, 17, 255]), 1, 1);
+  const black = new THREE.DataTexture(new Uint8Array([20, 20, 20, 255]), 1, 1);
   black.colorSpace = THREE.SRGBColorSpace;
   black.needsUpdate = true;
   const cache = new Map<number, Promise<THREE.Texture>>();
@@ -517,7 +554,7 @@ reflectedLight.indirectDiffuse *= 0.35 + 0.65 * texture2D(metalnessMap, vMetalne
 #endif`);
   };
   material.customProgramCacheKey = () => 'chassis-finish';
-  material.color.set('#ffffff');
+  material.color.set('#d4d4d4'); // full white under the lamp blew the colour finishes out to neon
   mesh.material = material;
 
   const saved = Number(localStorage.getItem(FINISH_KEY));
