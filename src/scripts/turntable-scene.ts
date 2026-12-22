@@ -7,6 +7,7 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
+import { createLivingPaper } from './living-paper';
 
 /** The page's half of a transition. The scene places both on its own timeline, so text and deck share one clock. */
 export type PageMotion = {
@@ -37,7 +38,7 @@ export type TurntableScene = {
   pickChassis: (clientX: number, clientY: number) => THREE.Vector3 | null;
   /** Ink of the next finish soaks outward from `at` (a point from pickChassis) until it covers the plinth. */
   nextFinish: (at: THREE.Vector3) => Promise<number>;
-  /** Scrolling (in viewport heights) pushes the platter's speed, which then falls back to 33⅓ rpm. */
+  /** Scrolling (in viewport heights) moves the paper, and pushes the platter's speed, which then falls back to 33⅓ rpm. */
   scroll: (delta: number) => void;
   dispose: () => void;
 };
@@ -178,6 +179,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   scene.add(crate);
   sleeves.forEach(s => crate.attach(s));
   records.forEach(r => crate.add(r));
+  const paper = await createLivingPaper(renderer, scene, new THREE.Box3().setFromObject(chassis.mesh).getCenter(new THREE.Vector3()), reduced);
   // see-through parts (silkscreen, contact shadow, table) would cast solid rectangles
   scene.traverse(o => { if (o instanceof THREE.Mesh && !o.material.transparent) o.castShadow = o.receiveShadow = true; });
 
@@ -241,6 +243,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     const lift = w > 860 ? 0.245 : 0;
     camera.setViewOffset(w, h, -w * 0.24 * dock, h * (lift * dock - 0.07), w, h);
     camera.updateProjectionMatrix();
+    paper.frame(w, h, dpr, dock);
     redraw();
   }
   const ro = new ResizeObserver(resize);
@@ -254,6 +257,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     const dt = Math.min(deltaMs, 50) / 1000;
     if (motor.v > 0) { spin += motor.v * (RPM33 + push) * dt; dirty = true; }
     push *= Math.exp(-dt / PUSH_FADE);
+    if (paper.step(dt)) dirty = true;
     if (!dirty) return;
     platter.rotation.y = -(spin + nudge);
     renderer.render(scene, camera);
@@ -370,12 +374,14 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
         t.add(setDock(1), 0.3);
       }
       if (same) {
+        t.add(() => paper.pour(slot, redraw), home ? 0.75 : 0.3);
         t.add(page.in, home ? 0.75 : 0.3);
         return play(t);
       }
       // the arm lifts, swings back and settles on its rest while the platter runs down
       if (current) {
         const old = current;
+        t.add(() => paper.dry(redraw), 0);
         t.to(arm.rotation, { x: upAngle, duration: 0.15, ease: 'power2.out' }, 0);
         t.to(arm.rotation, { y: restAngle, duration: 0.45, ease: 'power2.inOut' }, 0.08);
         t.to(motor, { v: 0, duration: 0.4, ease: 'power2.out' }, 0);
@@ -407,7 +413,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       t.to(next.position, { y: restY + 0.05, duration: land - fly, ease: 'power2.inOut' }, fly);
       t.to(next.position, { y: restY, duration: 0.14, ease: 'power2.in' }, land);
       const down = land + 0.15;
-      t.add(() => { platter.attach(next); current = next; currentIndex = slot; }, down);
+      t.add(() => { platter.attach(next); current = next; currentIndex = slot; paper.pour(slot, redraw); }, down);
       t.to(motor, { v: reduced ? 0 : 1, duration: 0.9, ease: 'power2.inOut' }, down);
       // the arm swings over and drops; the stylus hops once, barely
       const touch = down + 0.35;
@@ -421,7 +427,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
 
     close(page) {
       // the sleeves are on their way before the last of the text is gone
-      return play(tl().add(page.out, 0).add(setDock(0), 0.1).add(toLayout(arcAt, 0.05, 0.8), 0.1));
+      return play(tl().add(page.out, 0).add(() => paper.dry(redraw), 0).add(setDock(0), 0.1).add(toLayout(arcAt, 0.05, 0.8), 0.1));
     },
 
     hurry() { running?.timeScale(3); },
@@ -436,7 +442,10 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
 
     nextFinish: at => chassis.next(at, D(3), redraw),
 
-    scroll(delta) { if (!reduced) push = THREE.MathUtils.clamp(push + (delta * Math.PI * 4) / PUSH_FADE, -14, 14); },
+    scroll(delta) {
+      paper.scroll(delta);
+      if (!reduced) push = THREE.MathUtils.clamp(push + (delta * Math.PI * 4) / PUSH_FADE, -14, 14);
+    },
 
     dispose() {
       gsap.ticker.remove(tick);
@@ -444,6 +453,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       io.disconnect();
       gsap.killTweensOf(tweened);
       chassis.dispose();
+      paper.dispose();
       scene.traverse(o => {
         if (!(o instanceof THREE.Mesh)) return;
         o.geometry.dispose();
