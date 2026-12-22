@@ -36,9 +36,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tag.on { opacity: 1; }
 
 /* shelf = the accessible list of records; also the whole UI when WebGL is missing */
-.shelf { position: fixed; z-index: 10; right: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; max-width: calc(100vw - 2rem); }
+.shelf { pointer-events: none; position: fixed; z-index: 10; left: calc(clamp(1rem, 3vw, 2.5rem) + var(--cta) + .75rem); /* clear of the contact ring */ right: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; max-width: calc(100vw - 2rem); }
 .shelf ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
-.shelf button { min-height: 44px; padding: 0 .75rem; border: 1px solid transparent; background: transparent; font-size: 13px; }
+.shelf button { pointer-events: auto; min-height: 44px; padding: 0 .75rem; border: 1px solid transparent; background: transparent; font-size: 13px; }
 .shelf button .mono { color: var(--mute); margin-right: .35em; }
 .shelf button:hover, .shelf button[aria-pressed='true'] { border-color: var(--ink); }
 .shelf button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }

@@ -1,4 +1,4 @@
-import { localize, localizedPath } from '../data/language';
+import { localize } from '../data/language';
 import { lenis } from './smooth-scroll';
 
 const language = document.documentElement.lang === 'en' ? 'en' : 'es';
@@ -33,15 +33,6 @@ document.addEventListener('keydown', event => {
   }
 });
 window.matchMedia('(min-width: 761px)').addEventListener('change', event => { if (event.matches) closeMenu(); });
-
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-document.querySelectorAll<HTMLAnchorElement>('[data-replay-project]').forEach(link => {
-  link.addEventListener('click', event => {
-    if (reducedMotion.matches || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    location.assign(`${localizedPath(language)}?play=${encodeURIComponent(link.dataset.replayProject!)}`);
-  });
-});
 
 let toastTimer: ReturnType<typeof setTimeout>;
 function toast(message: string) {

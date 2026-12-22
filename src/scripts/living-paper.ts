@@ -75,7 +75,7 @@ void main() {
   sheet.renderOrder = -3;
   sheet.visible = !!plates;
 
-  const arrival = soakMap(renderer);
+  let arrival = soakMap(renderer);
   const stain = new THREE.Mesh(new THREE.PlaneGeometry(REACH * 2, REACH * 2), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     uniforms: { ...strips, uSoft: { value: 220 }, uArrival: { value: arrival.texture }, uColor: { value: new THREE.Color() }, uSoak: { value: 0 }, uAlpha: { value: 0 }, uTurn: { value: 0 } },
@@ -147,6 +147,12 @@ void main() {
       soak = settle(soak, bloom.v * (0.62 + 0.38 * (1 - Math.exp(-read / 5))), dt, reduced ? 1e-3 : 0.25);
       s.uSoak.value = soak;
       return at.black + at.red + soak !== before;
+    },
+    /** The GPU lost its memory: draw the soak map again. */
+    redraw() {
+      arrival.dispose();
+      arrival = soakMap(renderer);
+      s.uArrival.value = arrival.texture;
     },
     dispose() {
       gsap.killTweensOf([bloom, s.uAlpha]);

@@ -155,9 +155,11 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySele
 addEventListener('popstate', () => { const t = fromHash(); if (t !== null) go(t, false); });
 cases.forEach(c => (c.tabIndex = -1));
 
+const making = createTurntableScene(stage);
 try {
   const minLoad = new Promise(r => setTimeout(r, reduced ? 0 : 1400)); // let the mark finish inking
-  const [made] = await Promise.all([createTurntableScene(stage), minLoad]);
+  const stalled = new Promise<never>((_, reject) => setTimeout(reject, 25000, new Error('the 3D scene took too long')));
+  const [made] = await Promise.race([Promise.all([making, minLoad]), stalled]);
   scene = made;
   const sc = scene;
   body.classList.add('loaded', 'ready');
@@ -194,6 +196,7 @@ try {
 } catch (err) {
   console.warn('WebGL unavailable, using the record list instead', err);
   failed = true;
+  making.then(late => late.dispose(), () => {}); // still loading: not wanted any more
   body.classList.add('no-gl', 'ready', 'loaded');
   document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
 }
@@ -201,3 +204,4 @@ try {
 const first = fromHash();
 if (first !== null && first !== -2) go(first, false);
 pump(); // anything asked for while the scene was loading
+if (location.hash === '#contacto') $('#contact-menu').showPopover(); // "Let's talk" on the project pages
