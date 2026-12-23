@@ -1,129 +1,171 @@
-// Contact: the ring at the bottom left is the label of a record. Opening telescopes the record out of it, one disc per line
-// of text, spinning each line into place; closing spins them on and back under the label. Springs, so either way can interrupt the other.
+// Contact: the ring at the bottom left is the label of a record. Opening grows the record out of it while it turns its lines
+// of text into place, closing turns it on and back under the label. Springs without overshoot, so either way can interrupt the other.
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cta = document.querySelector<HTMLButtonElement>('.contact-cta')!;
 const dialog = document.querySelector<HTMLDialogElement>('.contact')!;
 const $ = <T extends Element = HTMLElement>(s: string) => dialog.querySelector<T>(s)!;
-const label = $('.contact-label'), fill = $('.contact-label i'), shadow = $('.contact-shadow'), shine = $('.contact-shine');
+const label = $('.contact-label'), fill = $('.contact-label i'), turning = $('.contact-lines'), vinyl = $<HTMLCanvasElement>('.contact-vinyl');
 const marks = dialog.querySelectorAll<SVGElement>('.contact-label svg');
+const lines = [...dialog.querySelectorAll<HTMLElement>('.contact-line')]; // outermost first
 
 const CAP = 0.87; // Anton capitals, in em
+const TRACKING = 0.01;
 const START = -86 * Math.PI / 180; // where every line begins, just right of the top of the record
 const STEP = 1 / 120;
+const SHADOW = 70; // px around the vinyl
 
 class Spring {
-  v = 0; to: number; k = 0; c = 0;
+  v = 0; to: number;
   constructor(public x: number, readonly unit: number) { this.to = x; }
-  pull(to: number, k: number, c: number) { this.to = to; this.k = k; this.c = c; }
-  step() { this.v += ((this.to - this.x) * this.k - this.v * this.c) * STEP; this.x += this.v * STEP; }
+  /** Critically damped: as fast as it can go without passing its mark. */
+  step(k: number) { this.v += ((this.to - this.x) * k - this.v * 2 * Math.sqrt(k)) * STEP; this.x += this.v * STEP; }
   get still() { return Math.abs(this.to - this.x) < this.unit && Math.abs(this.v) < this.unit * 10; }
-  snap() { this.x = this.to; this.v = 0; }
 }
-
-// outermost first. from / to: degrees before opening and after closing; opens / closes: seconds of stagger. The last one is the run-out, no text
-const TURNS = [
-  { from: -160, to: 110, opens: .26, closes: 0 },
-  { from: -220, to: 150, opens: .21, closes: .05 },
-  { from: -280, to: 190, opens: .16, closes: .1 },
-  { from: -130, to: 230, opens: .11, closes: .15 },
-  { from: -90, to: 90, opens: .08, closes: .19 },
-];
-const discs = [...dialog.querySelectorAll<HTMLElement>('.contact-disc')].map((el, i) => ({
-  el, ...TURNS[i], text: el.querySelector('text'), scale: new Spring(0, .003), angle: new Spring(TURNS[i].from, .05),
-}));
-const grow = new Spring(0, .003), red = new Spring(0, .003);
-let opening = false, t = 0, last = 0, frame = 0;
+const TURN = { from: -100, to: 45 }; // degrees before opening and after closing: never so far that the text leaves the screen
+const size = new Spring(0, .002), angle = new Spring(TURN.from, .05), red = new Spring(0, .003);
+let opening = false, last = 0, frame = 0, spare = 0;
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-/** Width of a line at 1px. */
-const widthOf = (text: SVGTextElement) => { text.style.fontSize = '100px'; return text.getComputedTextLength() / 100; };
+
+// Letters are set one by one as plain HTML and measured on a canvas. Text on an SVG path was lost in Safari:
+// it sizes its glyphs for the scale it finds, and here that starts at 0.
+const ruler = document.createElement('canvas').getContext('2d')!;
+function measure(text: string) {
+  ruler.font = `100px Anton, 'Inter Variable', sans-serif`;
+  const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ruler.measureText(text);
+  const ends = [...text].map((_, i, all) => ruler.measureText(all.slice(0, i + 1).join('')).width / 100 + i * TRACKING); // running widths keep the kerning
+  return { ends, width: ends[ends.length - 1], baseline: (1 + (up - down) / 100) / 2 };
+}
+function setLine(el: HTMLElement, px: number, r: number) {
+  const text = el.ariaLabel!.toUpperCase(), { ends, baseline } = measure(text);
+  el.style.fontSize = `${px}px`;
+  el.replaceChildren(...[...text].map((letter, i) => {
+    const span = document.createElement('span'), from = i ? ends[i - 1] : 0;
+    span.textContent = letter;
+    const turn = START + Math.PI / 2 + (from + ends[i]) / 2 * px / r;
+    span.style.transform = `rotate(${turn}rad) translate(-50%, ${-r - baseline * px}px)`;
+    return span;
+  }));
+}
 
 function layout() {
   const ring = cta.getBoundingClientRect(), x = ring.left + ring.width / 2, y = ring.top + ring.height / 2;
-  const place = (el: HTMLElement, r: number) => Object.assign(el.style, { left: `${x - r}px`, top: `${y - r}px`, width: `${2 * r}px`, height: `${2 * r}px` });
   const phone = innerWidth < 700;
   const inner = ring.width / 2 * 1.25;
   const R = Math.min(innerWidth * (phone ? .89 : .62), innerHeight * (phone ? .75 : .82), y - 66); // clear of the back button
-  const gap = clamp((R - inner) * .055, 11, 30);
-  let outer = R, first = 0;
-  discs.forEach(({ el, text }, i) => {
-    place(el, outer);
-    if (!text) return;
-    const top = outer - gap; // where the capitals reach
-    const spare = i === 1 ? 0 : .06; // room for the nudge
-    const arc = (size: number) => (top - CAP * size) * (Math.asin(clamp((innerHeight - 8 - y) / top, -1, 1)) - spare - START) * .98;
-    const width = widthOf(text);
-    const max = i === 0 ? R * .1 : i === 1 ? first * .92 : clamp(first * .5, phone ? 19 : 22, 44);
-    let size = max;
-    for (let k = 0; k < 12; k++) size = Math.min(max, (size + arc(size) / width) / 2); // a bigger letter sits on a shorter arc
-    if (i === 0) first = size;
-    const r = top - CAP * size, end = START + 5.2;
-    text.ownerSVGElement!.setAttribute('viewBox', `${-outer} ${-outer} ${2 * outer} ${2 * outer}`);
-    el.querySelector('path')!.setAttribute('d', `M${r * Math.cos(START)} ${r * Math.sin(START)}A${r} ${r} 0 1 1 ${r * Math.cos(end)} ${r * Math.sin(end)}`);
-    text.style.fontSize = `${size}px`;
-    outer = Math.max(inner + 4, r - gap);
-  });
-  place(shadow, R + 34);
-  place(shine, R);
+  const place = (el: HTMLElement, cx: number, cy: number, r: number) => Object.assign(el.style, { left: `${cx - r}px`, top: `${cy - r}px`, width: `${2 * r}px`, height: `${2 * r}px` });
+  place(turning, x, y, R);
+  place(vinyl, x, y, R + SHADOW);
   Object.assign(label.style, { left: `${ring.left}px`, top: `${ring.top}px` });
+  const gap = clamp((R - inner) * .055, 11, 30);
+  const gaps: number[] = []; // the smooth rings between one line and the next
+  let outer = R, first = 0;
+  lines.forEach((el, i) => {
+    place(el, R, R, outer);
+    const top = outer - gap; // where the capitals reach
+    const arc = (px: number) => (top - CAP * px) * (Math.asin(clamp((innerHeight - 8 - y) / top, -1, 1)) - START) * .98;
+    const { width } = measure(el.ariaLabel!.toUpperCase());
+    const max = i === 0 ? R * .1 : i === 1 ? first * .92 : clamp(first * .5, phone ? 19 : 22, 44);
+    let px = max;
+    for (let k = 0; k < 12; k++) px = Math.min(max, (px + arc(px) / width) / 2); // a bigger letter sits on a shorter arc
+    if (i === 0) first = px;
+    const r = top - CAP * px;
+    el.dataset.px = String(px); el.dataset.r = String(r);
+    setLine(el, px, r);
+    outer = Math.max(inner + 4, r - gap);
+    gaps.push(outer);
+  });
+  show(R, inner, gaps);
+}
+
+/** Shows the vinyl, drawn once per size and kept apart: WebKit drops the visible canvas while the dialog is closed. */
+const kept = document.createElement('canvas');
+let pressed = '';
+function show(R: number, inner: number, gaps: number[]) {
+  const key = [R, inner, devicePixelRatio, ...gaps].join();
+  if (key !== pressed) { press(R, inner, gaps); pressed = key; }
+  vinyl.width = vinyl.height = kept.width;
+  vinyl.getContext('2d')!.drawImage(kept, 0, 0);
+}
+
+/** Draws the vinyl: black, cut groove by groove, with the light combed across the grooves as on the record on the deck. */
+function press(R: number, inner: number, gaps: number[]) {
+  const dpr = Math.min(devicePixelRatio, 2);
+  const c = R + SHADOW, g = kept.getContext('2d', { willReadFrequently: true })!; // in memory, so it is drawn now and not on the first frame
+  kept.width = kept.height = Math.round(2 * c * dpr);
+  g.scale(dpr, dpr);
+  // the sheet is lit from the upper left, so the shadow falls to the lower right
+  const shade = g.createRadialGradient(c + 14, c + 18, R - 26, c + 14, c + 18, R + 44);
+  [[0, .5], [.35, .3], [.65, .11], [1, 0]].forEach(([at, a]) => shade.addColorStop(at, `rgb(40 28 18 / ${a})`));
+  g.fillStyle = shade; g.fillRect(0, 0, 2 * c, 2 * c);
+  g.fillStyle = '#0e0d0c';
+  g.beginPath(); g.arc(c, c, R, 0, 7); g.fill();
+  const light = g.createConicGradient?.(-Math.PI / 2, c, c);
+  if (!light) return; // an old browser: plain black vinyl
+  const lobe = (deg: number, at: number, wide: number) => Math.exp(-((((deg - at + 540) % 360 - 180) / wide) ** 2));
+  for (let deg = 0; deg <= 360; deg += 3) {
+    const a = lobe(deg, 33, 15) + lobe(deg, 213, 15) + .45 * lobe(deg, 74, 8) + .45 * lobe(deg, 254, 8) + .12;
+    light.addColorStop(deg / 360, `rgb(255 246 232 / ${(a * .34).toFixed(3)})`);
+  }
+  g.strokeStyle = light;
+  const ringAt = (r: number, alpha: number, w: number) => { g.globalAlpha = alpha; g.lineWidth = w; g.beginPath(); g.arc(c, c, r, 0, 7); g.stroke(); };
+  const hash = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+  const soft = (v: number) => { const i = Math.floor(v), f = v - i; return hash(i) + (hash(i + 1) - hash(i)) * f * f * (3 - 2 * f); };
+  const lead = gaps[gaps.length - 1]; // inside it, the run-out is smooth
+  for (let r = R - 5; r > inner; r -= .75) {
+    const smooth = r < lead || gaps.some(at => Math.abs(r - at) < 2);
+    ringAt(r, smooth ? .3 : .25 + .45 * soft(r / 9) + .3 * hash(r), .8); // loud and quiet passages, then each groove
+  }
+  for (let r = lead - 9, step = 13; r > inner + 6; r -= step, step += 4) ringAt(r, .9, .7); // the last groove, wide apart
+  ringAt(R - 2.5, .45, 5); // the lip
+  ringAt(R - .6, 1, 1.2);
+  g.globalAlpha = 1;
 }
 
 function draw() {
-  for (const d of discs) d.el.style.transform = `rotate(${d.angle.x}deg) scale(${Math.max(0, d.scale.x)})`;
-  const s = Math.max(0, discs[0].scale.x);
-  shadow.style.transform = `translate(${16 * s}px, ${18 * s}px) scale(${s})`;
-  shine.style.transform = `scale(${s})`;
-  label.style.transform = `scale(${1 + .25 * grow.x})`; // at 0 exactly the page's ring
+  vinyl.style.transform = `scale(${size.x})`;
+  turning.style.transform = `rotate(${angle.x}deg) scale(${size.x})`;
   const f = clamp(red.x, 0, 1);
+  label.style.transform = `scale(${1 + .25 * f})`; // at 0 exactly the page's ring
   fill.style.transform = `scale(${f})`;
   marks.forEach(m => (m.style.opacity = String(clamp((f - .65) / .3, 0, 1))));
 }
 
 function step() {
-  t += STEP;
-  for (const d of discs) {
-    if (opening && t >= d.opens) {
-      d.scale.pull(1, 100, 15);
-      d.angle.pull(d.el.matches('h2, div') || !d.el.matches(':hover, :focus-visible') ? 0 : 3, 46, 10.5); // a finger on the record
-    } else if (!opening && t >= d.closes) {
-      d.scale.pull(0, 130, 22);
-      d.angle.pull(d.to, 90, 13);
-    }
-    d.scale.step(); d.angle.step();
-  }
-  if (opening) { grow.pull(1, 260, 20); red.pull(1, 420, 40); } else if (t >= .3) { grow.pull(0, 200, 27); red.pull(0, 160, 25); }
-  grow.step(); red.step();
+  size.step(opening ? 44 : 75);
+  angle.step(opening ? 20 : 26);
+  if (opening || size.x < .3) { red.to = +opening; red.step(opening ? 240 : 150); } // the label goes last
 }
 
 function tick(now: number) {
-  let dt = Math.min((now - last) / 1000, .05);
-  last = now;
-  for (; dt > 0; dt -= STEP) step();
+  spare += Math.min((now - last) / 1000, .05); last = now;
+  for (; spare >= STEP; spare -= STEP) step();
   draw();
-  const moving = [grow, red, ...discs.flatMap(d => (opening ? [d.scale, d.angle] : [d.scale]))];
-  if (t < .4 || !moving.every(s => s.still)) { frame = requestAnimationFrame(tick); return; }
-  frame = 0;
-  for (const d of discs) d.el.style.willChange = ''; // drawn sharp again at rest
-  if (!opening) dialog.close();
-}
-function run() {
-  for (const d of discs) d.el.style.willChange = 'transform';
-  if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
+  if (opening ? size.still && angle.still && red.still : size.x < .004 && red.still) {
+    frame = 0;
+    vinyl.style.willChange = turning.style.willChange = ''; // drawn sharp again at rest
+    if (!opening) dialog.close();
+  } else frame = requestAnimationFrame(tick);
 }
 
 function go(open: boolean) {
   opening = open;
-  t = 0;
+  size.to = +open;
+  angle.to = open ? 0 : TURN.to;
   dialog.classList.toggle('closing', !open);
-  if (!reduced) return run();
-  for (const d of discs) { d.scale.x = +open; d.angle.x = 0; }
-  grow.x = red.x = +open;
-  draw();
-  if (!open) dialog.close();
+  if (reduced) {
+    size.x = red.x = +open; angle.x = 0;
+    draw();
+    if (!open) dialog.close();
+  } else if (!frame) {
+    vinyl.style.willChange = turning.style.willChange = 'transform';
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
 }
 
 export function openContact() {
-  if (!dialog.open) { dialog.showModal(); layout(); }
+  if (!dialog.open) { dialog.showModal(); layout(); draw(); }
   go(true);
 }
 cta.addEventListener('click', openContact);
@@ -133,16 +175,17 @@ dialog.addEventListener('cancel', e => { e.preventDefault(); if (opening) go(fal
 // also when the browser closes it by itself (a second Escape): ready for the next time
 dialog.addEventListener('close', () => {
   cancelAnimationFrame(frame); frame = 0; opening = false;
-  for (const s of [grow, red, ...discs.map(d => d.scale)]) { s.x = s.to = s.v = 0; }
-  for (const d of discs) { d.angle.x = d.angle.to = d.from; d.angle.v = 0; }
+  for (const s of [size, red]) s.x = s.to = s.v = 0;
+  angle.x = angle.to = TURN.from; angle.v = 0;
 });
 addEventListener('resize', () => { if (dialog.open) layout(); });
-document.fonts.load('100px Anton').then(() => { if (dialog.open) layout(); }, () => {});
-if (!reduced) for (const { el } of discs) for (const e of ['pointerenter', 'pointerleave', 'focus', 'blur'])
-  el.addEventListener(e, () => { if (opening && !frame) run(); });
+// ready before the first tap: the grooves take a moment to draw
+document.fonts.load('100px Anton').catch(() => {}).then(() => (window.requestIdleCallback ?? setTimeout)(layout));
 
-const copy = $<HTMLButtonElement>('button.contact-disc'), words = copy.querySelector('textPath')!, asked = words.textContent;
+const copy = $<HTMLButtonElement>('button.contact-line'), asked = copy.ariaLabel;
+const say = (text: string | null) => { copy.ariaLabel = text; setLine(copy, Number(copy.dataset.px), Number(copy.dataset.r)); };
 copy.addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText($('a').textContent!.trim()); words.textContent = copy.dataset.done!; } catch { return; } // refused: the address is still in sight
-  setTimeout(() => (words.textContent = asked), 1800);
+  try { await navigator.clipboard.writeText(lines[0].ariaLabel!); } catch { return; } // refused: the address is still in sight
+  say(copy.dataset.done!);
+  setTimeout(say, 1800, asked);
 });
