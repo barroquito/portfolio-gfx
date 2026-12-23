@@ -155,6 +155,10 @@ function go(target: number, push = true) {
 }
 
 shelf.forEach(b => b.addEventListener('click', () => go(Number(b.dataset.open))));
+document.querySelectorAll<HTMLButtonElement>('.next').forEach(b => {
+  b.addEventListener('click', () => go(Number(b.dataset.next)));
+  new IntersectionObserver(([e]) => b.classList.toggle('seen', e.isIntersecting), { threshold: 0.6 }).observe(b); // the vinyl slides out
+});
 back.addEventListener('click', () => go(-2));
 addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) go(-2); }); // Escape first closes the contact
 addEventListener('popstate', () => { const t = fromHash(); if (t !== null) go(t, false); });

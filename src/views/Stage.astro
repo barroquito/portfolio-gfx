@@ -110,6 +110,16 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
               </section>
             ))}
             {i > 0 && <p class="end reveal">{t('Fin de la cara A.', 'End of side A.')}</p>}
+            {/* the last one leads to About me, which has no sleeve of its own: the signature on bone paper */}
+            {[withRatios[(i + 1) % withRatios.length]].map(next => (
+              <button class="next" type="button" data-next={next === withRatios[0] ? -1 : i}>
+                <span class="next-disc" aria-hidden="true">
+                  <span class="next-vinyl">{next === withRatios[0] ? <span class="hand" set:html={svg('jorge-mark')} /> : <img src={`/images/labels/${next.code}.webp`} alt="" loading="lazy" />}</span>
+                  <span class="next-sleeve">{next === withRatios[0] ? <span class="hand" set:html={svg('jorge-mark')} /> : <img src={`/images/sleeves/${next.code}.webp`} alt="" loading="lazy" />}</span>
+                </span>
+                <span class="next-text"><span class="mono">{t('Siguiente disco', 'Next record')}</span> <span class="next-name">{next.title}</span></span>
+              </button>
+            ))}
           </article>
         ))}
       </div>
