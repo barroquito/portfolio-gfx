@@ -8,7 +8,7 @@ const RED = 0xe0391f;
 /** Ink of each record, read off its label: JP-000 first. `strength` = opacity where it has dried flat. */
 const STAINS = [
   { color: INK, strength: 0.055 }, { color: RED, strength: 0.075 }, { color: RED, strength: 0.075 },
-  { color: 0x8f8c80, strength: 0.16 }, { color: INK, strength: 0.055 }, { color: RED, strength: 0.075 },
+  { color: RED, strength: 0.075 }, { color: 0x8f8c80, strength: 0.16 }, { color: INK, strength: 0.055 },
 ];
 const DRIFT = 0.35; // the leftovers travel at a third of the text's speed
 const TILE = 1.5; // height / width of the proof sheets

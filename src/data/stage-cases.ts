@@ -1,5 +1,5 @@
 // The six discs of the home. JP-000 is About me (on the platter at load); JP-001..005 are cases.
-// F1 Week and Noche regroup existing projects: gallery items named f1-* and chapters "f1-week" go to JP-002.
+// F1 Week and Noche regroup existing projects: gallery items named f1-* and chapters "f1-week" go to JP-003.
 import { projects, type Project } from './projects';
 import { projectMedia } from './project-media';
 import { localizeMediaLabel, localizeProject } from './projects-en';
@@ -40,7 +40,7 @@ export function stageCases(language: Language): StageCase[] {
 
   const brands = ['houdinni', 'sala-de-despecho', 'li-onna'].map(get);
   const f1: StageCase = {
-    code: 'JP-002', title: 'F1 Week', context: t('Mandala Group · Una semana, tres marcas', 'Mandala Group · One week, three brands'),
+    code: 'JP-003', title: 'F1 Week', context: t('Mandala Group · Una semana, tres marcas', 'Mandala Group · One week, three brands'),
     subtitle: t('Una misma semana, tres marcas.', 'One week, three brands.'),
     scope: [t('Dirección de arte', 'Art direction'), t('Impresos', 'Print'), t('Piezas animadas', 'Motion')],
     copy: [{ label: labels.intro, text: t(
@@ -57,7 +57,7 @@ export function stageCases(language: Language): StageCase[] {
   };
   const night = ['houdinni', 'bonbonniere', 'sala-de-despecho'].map(get);
   const noche: StageCase = {
-    code: 'JP-004', title: t('Noche', 'Night'), context: t('Mandala Group · Ocio nocturno', 'Mandala Group · Nightlife'),
+    code: 'JP-005', title: t('Noche', 'Night'), context: t('Mandala Group · Ocio nocturno', 'Mandala Group · Nightlife'),
     subtitle: t('Tres locales, tres noches distintas.', 'Three venues, three different nights.'),
     scope: [t('Dirección de arte', 'Art direction'), t('Piezas animadas', 'Motion'), t('Impresos', 'Print')],
     copy: [],
@@ -66,7 +66,7 @@ export function stageCases(language: Language): StageCase[] {
   const about = get('sobre-mi');
   const aboutCase: StageCase = {
     code: 'JP-000', title: about.title, subtitle: about.subtitle, context: about.context, scope: [],
-    copy: [{ label: '', text: about.intro }, ...(about.story ?? []).map(s => ({ label: s.title, text: s.text }))], sections: [],
+    copy: (about.story ?? []).map(s => ({ label: s.title, text: s.text })), sections: [],
   };
-  return [aboutCase, single('JP-001', 'li-onna'), f1, single('JP-003', 'one-more'), noche, single('JP-005', 'bulk')];
+  return [aboutCase, single('JP-001', 'li-onna'), single('JP-002', 'bulk'), f1, single('JP-004', 'one-more'), noche];
 }

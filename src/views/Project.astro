@@ -22,7 +22,7 @@ const personal = project.slug === 'sobre-mi';
       {personal && <p class="case-summary">{project.subtitle}</p>}
     </header>
     {personal ? <section class="case-personal section-shell" aria-label={t('Sobre mí', 'About me')}>
-      {(project.story ?? []).map(({ text }) => <p>{text}</p>)}
+      {(project.story ?? []).map(({ title, text }) => <>{title && <h2>{title}</h2>}<p>{text}</p></>)}
       <a class="text-link" href="/CV-Jorge-Pindado-ES.pdf" download>{t('Descargar CV', 'Download CV (Spanish)')}</a>
     </section> : <>
       <ProjectMedia project={project} language={language} />
@@ -53,4 +53,5 @@ const personal = project.slug === 'sobre-mi';
     .case-heading { padding-top: 1rem; }
     .case-heading .back-link { margin-bottom: 1rem; }
   }
+  .case-personal h2 { font-size: 1.125rem; margin-bottom: .5rem; }
 </style>

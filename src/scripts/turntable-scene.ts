@@ -34,6 +34,8 @@ export type TurntableScene = {
   close: (page: PageMotion) => Promise<void>;
   /** Fast-forward whatever is running: the visitor already asked for something else. */
   hurry: () => void;
+  /** Upright phones only: the docked deck shrinks into the corner, clear of the text, or comes back. */
+  corner: (on: boolean) => void;
   /** Point on the chassis under the pointer, or null. A hidden easter egg: nothing on the page points to it. */
   pickChassis: (clientX: number, clientY: number) => THREE.Vector3 | null;
   /** Ink of the next finish soaks outward from `at` (a point from pickChassis) until it covers the plinth. */
@@ -219,6 +221,7 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
   // ---------- render loop: only while something moves ----------
   let dpr = Math.min(devicePixelRatio, 1.75);
   let dock = 0; // 0 centred, 1 docked right (via a frustum shift, so nothing in the scene moves)
+  const corner = { v: 0 }; // phones: 0 large under the title, 1 small in the corner
   const motor = { v: 0 }; // 0 stopped .. 1 at 33⅓ rpm: the belt takes a moment to pull the platter up, and to let it go
   let push = 0; // extra rad/s from scrolling
   let spin = 0;
@@ -258,9 +261,21 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
     const dist = 1.95 / Math.min(1, camera.aspect / 1.3);
     camera.position.set(0.18, 0.62, 0.95).normalize().multiplyScalar(dist).add(target);
     camera.lookAt(target);
-    // centred: dropped below the header logo; docked on desktop: lifted to mid-height, clear of the bottom fade (phones keep it low, under the text)
+    // centred: dropped below the header logo; docked on desktop: lifted to mid-height, clear of the bottom fade
     const lift = w > 860 ? 0.245 : 0;
-    camera.setViewOffset(w, small, -w * 0.24 * dock, small * (lift * dock - 0.07), w, h);
+    let zoom = 1, x = -w * 0.24 * dock, y = small * (lift * dock - 0.07);
+    if (w <= 860 && w < small) { // phones upright (same rule as stage.css): large under the title, then small in the corner while the text is read
+      const mix = THREE.MathUtils.lerp;
+      const size = mix(Math.min(1.7, (small - 450) / (0.282 * w)), Math.min(0.8, 312 / w), corner.v); // 450 = title above, fade below; the deck is 0.282 w tall
+      const deckX = mix(w / 2, w - 88, corner.v), deckY = mix(small / 2 + 65, innerHeight - 60, corner.v);
+      zoom = mix(1, size, dock);
+      // zoom scales about the middle of the frame, where the deck sits a little left and low
+      x = mix(0, w * (0.5 - 0.02 * size) - deckX, dock);
+      y = mix(-0.07 * small, small / 2 + w * 0.146 * size - deckY, dock);
+    }
+    camera.zoom = zoom;
+    sleeves.forEach(o => { o.visible = !corner.v || dock < 1; }); // the small deck shows more table, and the sleeves put away on it
+    camera.setViewOffset(w, small, x, y, w, h);
     camera.updateProjectionMatrix();
     paper.frame(w, h, Math.max(0, h - innerHeight), dpr, dock);
     redraw();
@@ -311,7 +326,7 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
   const tweened: object[] = [...sleeves.flatMap(s => [s.position, s.rotation]), ...records.flatMap(r => [r.position, r.rotation]),
     motor, record0.position, record0.rotation, arm.rotation];
   const dockProxy = { v: 0 };
-  tweened.push(dockProxy);
+  tweened.push(dockProxy, corner);
 
   const D = (s: number) => (reduced ? 0 : s);
   const MOVE = 'power3.inOut'; // everything that crosses the scene
@@ -469,6 +484,8 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
       // the sleeves are on their way before the last of the text is gone
       return play(tl().add(page.out, 0).add(() => paper.dry(redraw), 0).add(setDock(0), 0.1).add(toLayout(arcAt, 0.05, 0.8), 0.1));
     },
+
+    corner(on) { gsap.to(corner, { v: on ? 1 : 0, duration: D(0.8), ease: MOVE, overwrite: true, onUpdate: aim }); },
 
     hurry() { running?.timeScale(3); },
 

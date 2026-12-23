@@ -73,7 +73,7 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
     <a class="sig" href={localizedPath(language)} aria-label="Jorge Pindado"><span class="hand" set:html={svg('jorge-mark')}></span></a>
 
     <main id="main">
-      <h1 class="sr-only">Jorge Pindado — {t('Diseño gráfico y dirección de arte', 'Graphic design and art direction')}</h1>
+      <h1 class="who"><span>Jorge Pindado</span> {t('diseño gráfico y dirección de arte, Madrid', 'graphic design and art direction, Madrid')}</h1>
       <p class="home-hint" data-hint>{t('Elige un disco', 'Pick a record')}</p>
       <div class="cases">
         {withRatios.map((c, i) => (
@@ -97,12 +97,12 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
                   <div class:list={['row', row.length > 1 && 'pair', row.length === 1 && row[0].ratio < 0.95 && 'solo-tall']}>
                     {row.map(p => (
                       <figure class="piece reveal" style={`--ratio:${p.ratio}`}>
-                        <div class="frame">
+                        <div class="frame" role="button" tabindex="0" aria-label={t('Ampliar: ', 'Enlarge: ') + p.alt}>
                           {p.kind === 'video'
-                            ? <video muted loop playsinline preload="none" poster={p.poster} tabindex="0" role="button" aria-label={t('Reproducir o pausar: ', 'Play or pause: ') + p.alt}><source src={p.src} type="video/mp4" /></video>
+                            ? <video muted loop playsinline preload="none" poster={p.poster} aria-label={p.alt}><source src={p.src} type="video/mp4" /></video>
                             : <img src={p.src} alt={p.alt} loading="lazy" decoding="async" />}
                         </div>
-                        <figcaption>{p.caption}</figcaption>
+                        <figcaption data-more={t('Ampliar', 'Enlarge')}>{p.caption}</figcaption>
                       </figure>
                     ))}
                   </div>
@@ -110,10 +110,30 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
               </section>
             ))}
             {i > 0 && <p class="end reveal">{t('Fin de la cara A.', 'End of side A.')}</p>}
+            {/* the last one leads to About me, which has no sleeve of its own: the signature on bone paper */}
+            {[withRatios[(i + 1) % withRatios.length]].map(next => (
+              <button class="next" type="button" data-next={next === withRatios[0] ? -1 : i}>
+                <span class="next-disc" aria-hidden="true">
+                  <span class="next-vinyl">{next === withRatios[0] ? <span class="hand" set:html={svg('jorge-mark')} /> : <img src={`/images/labels/${next.code}.webp`} alt="" loading="lazy" />}</span>
+                  <span class="next-sleeve">{next === withRatios[0] ? <span class="hand" set:html={svg('jorge-mark')} /> : <img src={`/images/sleeves/${next.code}.webp`} alt="" loading="lazy" />}</span>
+                </span>
+                <span class="next-text"><span class="mono">{t('Siguiente disco', 'Next record')}</span> <span class="next-name">{next.title}</span></span>
+              </button>
+            ))}
           </article>
         ))}
       </div>
     </main>
+
+    <dialog class="big" aria-label={t('Pieza ampliada', 'Enlarged piece')}>
+      <div class="big-table"></div>
+      <div class="big-view"><img alt="" /><video muted loop playsinline hidden></video></div>
+      <p class="big-cap" aria-live="polite"><span></span><b></b></p>
+      <button class="big-prev" type="button" aria-label={t('Pieza anterior', 'Previous piece')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" /></svg></button>
+      <button class="big-nxt" type="button" aria-label={t('Pieza siguiente', 'Next piece')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8" /></svg></button>
+      <button class="big-pause" type="button" data-play={t('Reproducir', 'Play')} data-pause={t('Pausar', 'Pause')} hidden>{t('Reproducir', 'Play')}</button>
+      <button class="big-x" type="button" aria-label={t('Cerrar', 'Close')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19" /></svg></button>
+    </dialog>
 
     <nav class="shelf" aria-label={t('Discos', 'Records')}>
       <svg class="surco-line" aria-hidden="true"><defs></defs></svg>
