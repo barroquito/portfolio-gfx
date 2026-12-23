@@ -87,14 +87,12 @@ body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-i
 .piece figcaption { margin-top: .5rem; font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
 .end { margin-top: 6rem; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
 
-/* reveal: a wipe from the left, like a squeegee pulling ink across; text just inks in */
-.reveal { opacity: 0; transform: translateY(14px); transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1); }
-.reveal.in { opacity: 1; transform: none; }
-.piece.reveal { opacity: 1; transform: none; }
-.piece.reveal img, .piece.reveal video { clip-path: inset(0 100% 0 0); transition: clip-path .9s cubic-bezier(.65,0,.2,1), transform 1.1s cubic-bezier(.2,.7,.2,1), filter .9s .15s; }
-.piece.reveal.in img, .piece.reveal.in video { clip-path: inset(0); }
-.piece.reveal img, .piece.reveal video { transform: scale(1.06); filter: contrast(1.25) grayscale(.6); transition: clip-path .9s cubic-bezier(.65,0,.2,1), transform 1.1s cubic-bezier(.2,.7,.2,1), filter .9s .15s; mix-blend-mode: multiply; }
-.piece.reveal.in img, .piece.reveal.in video { transform: none; filter: none; mix-blend-mode: normal; }
+/* reveal: ink soaks in. Text here, from its first letters; the pictures in ink-reveal.ts, on a canvas laid over each one until it is dry */
+.reveal { opacity: 0; mask: radial-gradient(ellipse at center, #000 20%, transparent 70%) no-repeat 0% 0% / 120% 120%; transition: opacity 1.2s ease, mask-size 1.9s cubic-bezier(.3,.1,.3,1), mask-position 1.9s cubic-bezier(.3,.1,.3,1), text-shadow 1.4s; }
+.reveal.in { opacity: 1; mask-size: 800% 800%; mask-position: 50% 50%; }
+.piece.reveal { opacity: 1; mask: none; }
+.piece.reveal:not(.in) :is(img, video, figcaption) { opacity: 0; }
+.piece figcaption { transition: opacity .5s; }
 
 @media (max-width: 860px) {
   .case { width: auto; margin-inline: 1rem; }
@@ -104,7 +102,6 @@ body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-i
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; }
-  .piece.reveal, .piece.reveal img, .piece.reveal video { clip-path: none; transform: none; filter: none; mix-blend-mode: normal; }
 }
 
 /* the text fades into the same sheet at the top and bottom; the bottom one sits under the contact ring, so it always reads on paper */
@@ -145,17 +142,15 @@ body:not(.loaded) :is(.bar, .shelf, .home-hint) { visibility: hidden; }
 /* no-WebGL list: an ink stroke is drawn under the title */
 .no-gl .shelf button::after { content: ''; position: absolute; left: .75rem; right: .75rem; bottom: 9px; height: 2px; background: var(--red-x); transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.65,0,.2,1); }
 .no-gl .shelf button:is(:hover, :focus-visible)::after { transform: scaleX(1); }
-/* chapter titles go down misregistered, then settle into register */
-.chapter-title.reveal { text-shadow: .07em 0 currentColor; transition: opacity .6s ease, transform .7s cubic-bezier(.2,.7,.2,1), text-shadow .9s cubic-bezier(.2,.7,.2,1) .1s; }
-.chapter-title.reveal.in { text-shadow: 0 0 currentColor; }
-@media (prefers-reduced-motion: reduce) { .chapter-title.reveal, .surco-n, .back[hidden], .no-gl .shelf button, .no-gl .shelf button::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .surco-n, .back[hidden], .no-gl .shelf button, .no-gl .shelf button::after { transition: none; } }
 
 /* portrait pieces pair up; the frame clips the parallax drift of the media inside it */
 .row.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
 .row.pair .piece { margin-bottom: 1.5rem; }
 .row.solo-tall { width: 50%; }
-.frame { overflow: hidden; }
-.frame img, .frame video { scale: 1.12; translate: 0 var(--py, 0%); }
+.frame { position: relative; overflow: hidden; }
+.frame :is(img, video, canvas) { scale: 1.12; translate: 0 var(--py, 0%); }
+.wet { pointer-events: none; position: absolute; z-index: 5; inset: 0; width: 100%; height: 100%; }
 @media (prefers-reduced-motion: reduce) { .frame img, .frame video { scale: 1; translate: none; } }
 
 /* Detail colour. Most text here is difference-blended, so it is inked in --red-x, the complement of --red
@@ -167,7 +162,8 @@ body:not(.loaded) :is(.bar, .shelf, .home-hint) { visibility: hidden; }
 .bar { min-height: calc(2.2rem + var(--sig) * .62); }
 body:not(.loaded) .sig { visibility: hidden; }
 .lang:hover { background: var(--red-x); border-color: var(--red-x); color: #000; }
-.chapter-title.reveal { text-shadow: .07em 0 var(--red-x); }
+/* chapter titles go down a hair out of register, then settle */
+.chapter-title.reveal { text-shadow: .025em 0 var(--red-x); }
 .chapter-title.reveal.in { text-shadow: 0 0 var(--red-x); }
 :is(.bar, .shelf, .case) :focus-visible, .back:focus-visible { outline-color: var(--red-x); }
 
