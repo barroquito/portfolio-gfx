@@ -58,12 +58,13 @@ const copy: Partial<Record<string, ProjectCopy>> = {
     title: 'About me',
     subtitle: 'A way of looking.',
     description: 'I’m Jorge Pindado, a graphic designer in Madrid. I like ideas that work beyond the screen.',
-    intro: 'I’m Jorge Pindado, a graphic designer based in Madrid. I move between art direction and production: I’ve worked in an agency and with restaurant and nightlife brands, and I like taking an idea from the first sketch to the finished piece.',
+    intro: 'Jorge Pindado, graphic designer and art director in Madrid. Now at Mandala Group, previously at Good Rebels.',
     challenge: '',
     approach: '',
     contribution: '',
     story: [
-      { title: '', text: 'What I bring: ideas with a clear intention and careful execution. Identities, campaigns, social, print and activations, always in each brand’s own language and on real deadlines. To me a design really works when it leaves the screen and becomes a package, a menu or a night out.' },
+      { title: 'Side A', text: 'Jorge Pindado, graphic designer and art director in Madrid. I studied Graphic Design at UDIT. I was a junior art director at Good Rebels, with Planet Fitness, Tent Hotels and Inta, and now I design for restaurants and clubs at Mandala Group. I rest easy once an idea leaves the screen and ends up as a package, a menu or a night out.' },
+      { title: 'Side B', text: 'What doesn’t fit on a CV plays on this side. Music has the lead in one part of me, and I’m drawn to analogue things, to classics, to whatever spins and can be touched. I could have shown my projects in a grid. I’d rather you picked a record, dropped the needle and stayed a while.' },
     ],
   },
 };
