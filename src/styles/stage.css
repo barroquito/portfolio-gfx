@@ -242,3 +242,29 @@ body:not(.loaded) .contact-cta { visibility: hidden; }
   .reading #stage { z-index: 95; pointer-events: none; clip-path: inset(calc(100svh - var(--cta) - 3.5rem) 0 0); }
 }
 @media (prefers-reduced-motion: reduce) { .contact-ring { animation: none; } }
+
+/* the light table (enlarge.ts): a piece grows onto black, over everything */
+.frame[role='button'] { cursor: zoom-in; -webkit-tap-highlight-color: transparent; }
+.piece figcaption[data-more] { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+.piece figcaption[data-more]::after { content: attr(data-more); border-bottom: 1px solid; }
+.big { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: #ece8df; overflow: hidden; overscroll-behavior: contain; }
+.big::backdrop { background: none; }
+.big-table, .big-view { position: absolute; inset: 0; }
+.big-table { background: #141312; }
+.big-view { cursor: zoom-in; touch-action: none; user-select: none; }
+.near .big-view { cursor: grab; }
+.big-view img { position: absolute; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.big-cap { position: absolute; inset: auto clamp(1rem, 3vw, 2.5rem) 1.5rem; margin: 0; display: flex; justify-content: center; gap: 2rem; font: 11px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
+.big-cap b { font-weight: 400; white-space: nowrap; }
+.big button { position: absolute; top: calc(50% - 34px); width: 44px; height: 44px; padding: 10px; border: 0; background: none; mix-blend-mode: difference; touch-action: manipulation; }
+.big button:focus-visible { outline: 2px solid; outline-offset: -4px; }
+.big svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.big .big-x { top: 1rem; right: clamp(.6rem, 2.6vw, 2rem); }
+.big-prev { left: clamp(.6rem, 2.6vw, 2rem); }
+.big-nxt { right: clamp(.6rem, 2.6vw, 2rem); }
+.near :is(.big-prev, .big-nxt, .big-cap) { visibility: hidden; } /* they would sit on the piece */
+@media (max-width: 860px) and (orientation: portrait) {
+  .big :is(.big-prev, .big-nxt) { top: auto; bottom: 3.6rem; }
+  .big-prev { left: calc(50% - 60px); }
+  .big-nxt { right: calc(50% - 60px); }
+}

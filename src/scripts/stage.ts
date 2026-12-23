@@ -7,6 +7,7 @@ import { inkReveal } from './ink-reveal';
 import { finish, progress } from './loader';
 import { openContact } from './contact';
 import { groove } from './groove';
+import './enlarge';
 
 gsap.registerPlugin(ScrollTrigger);
 history.scrollRestoration = 'manual'; // Back and Forward open a record from the top too
