@@ -194,7 +194,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       r: new THREE.Euler(lean, -a, 0, 'YXZ') };
   };
   // While a record plays the collection slides out of frame, leaving the left half to the case.
-  const awayAt = (i: number) => { const t = stackAt(i); t.p.x -= 1.1; return t; };
+  const awayAt = (i: number) => { const t = stackAt(i); t.p.x -= 1.1 * Math.max(1, camera.aspect / 1.5); return t; }; // wide windows see further left
   const OFF = new THREE.Vector3(1.5, 0.3, -0.25); // out of frame on the right, centred or docked
   const place = (o: THREE.Object3D, t: { p: THREE.Vector3; r: THREE.Euler }) => {
     o.position.copy(t.p); o.rotation.copy(t.r);
@@ -219,6 +219,13 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   let dirty = true;
   let visible = true;
   let slowFrames = 0;
+  // Light mode, for browsers drawing without a graphics card: the record rests, scrolling leaves the canvas alone,
+  // and whatever does move is drawn at half resolution, then once more sharp when it stops.
+  const gl = renderer.getContext();
+  const gpu = gl.getExtension('WEBGL_debug_renderer_info');
+  let light = /swiftshader|basic render|llvmpipe|software/i.test(gl.getParameter(gpu ? gpu.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  let moving = false;
+  let still = 0; // ms since the last movement
   let compiled = false;
   const redraw = () => { dirty = true; };
   const invalidate = () => { redraw(); renderer.shadowMap.needsUpdate = true; };
@@ -226,6 +233,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   function resize() {
     const w = host.clientWidth || 1;
     const h = host.clientHeight || 1;
+    if (light) dpr = Math.min(devicePixelRatio, 1) * (moving ? 0.5 : 1);
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     aim();
@@ -265,13 +273,20 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   function tick(_t: number, deltaMs: number) {
     if (!visible || document.hidden) return;
     const dt = Math.min(deltaMs, 50) / 1000;
-    if (motor.v > 0) { spin += motor.v * (RPM33 + push) * dt; dirty = true; }
+    if (motor.v > 0 && !light) { spin += motor.v * (RPM33 + push) * dt; dirty = true; }
     push *= Math.exp(-dt / PUSH_FADE);
     if (paper.step(dt)) dirty = true;
+    if (light) {
+      still = dirty ? 0 : still + deltaMs;
+      if (dirty !== moving && (dirty || still > 200)) { moving = dirty; return resize(); } // it draws too
+    }
     if (!dirty) return;
     draw();
     // drop to DPR 1 if frames stay slow (≈ <45 fps for 1 s)
-    if (dpr > 1 && deltaMs > 22) { if (++slowFrames > 60) { dpr = 1; resize(); } } else slowFrames = 0;
+    // and to light mode if DPR 1 is not enough (<22 fps; phones saving battery run at 30 and keep the full scene)
+    if (!light && deltaMs > (dpr > 1 ? 22 : 45)) {
+      if (++slowFrames > 60) { slowFrames = 0; if (dpr > 1) dpr = 1; else light = true; resize(); }
+    } else slowFrames = 0;
   }
   await renderer.compileAsync(scene, camera); // hidden records too, so the first pick does not stall on shaders
   compiled = true;
@@ -452,6 +467,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     nextFinish: at => chassis.next(at, D(3), redraw),
 
     scroll(delta) {
+      if (light) return;
       paper.scroll(delta);
       if (!reduced) push = THREE.MathUtils.clamp(push + (delta * Math.PI * 4) / PUSH_FADE, -14, 14);
     },
@@ -582,12 +598,14 @@ vec4 wrapSample(sampler2D t, vec3 p, vec3 n) {
 }`)
       .replace('#include <map_fragment>', `
 // ink bloom: distance from the click, pushed around by lumpy blots and paper fibres
-float d = distance(vWorld, uOrigin);
-float blot = fbm(vWorld * 28.0) - 0.5;
-float fibre = vnoise(vWorld * vec3(900.0, 900.0, 140.0)) - 0.5; // fibres run along the grain (z)
-float reach = uProgress * 0.62;
-float front = d + blot * 0.06 * smoothstep(0.0, 0.15, reach) + fibre * 0.004;
-float printed = 1.0 - smoothstep(reach - 0.003, reach + 0.001, front);
+float reach = uProgress * 0.72, front = 0.0, printed = 1.0;
+if (uProgress < 1.0) { // dry: skip the noise, it is most of the plinth's cost
+  float d = distance(vWorld, uOrigin);
+  float blot = fbm(vWorld * 28.0) - 0.5;
+  float fibre = vnoise(vWorld * vec3(900.0, 900.0, 140.0)) - 0.5; // fibres run along the grain (z)
+  front = d + blot * 0.06 * smoothstep(0.0, 0.15, reach) + fibre * 0.004;
+  printed = 1.0 - smoothstep(reach - 0.003, reach + 0.001, front);
+}
 ${map}`)
       // the baked ORM keeps its AO in red: use it so the finishes sit in the same light
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
@@ -596,8 +614,9 @@ reflectedLight.indirectDiffuse *= 0.35 + 0.65 * texture2D(metalnessMap, vMetalne
 #endif`);
   };
   material.onBeforeCompile = soak(`
-vec4 fromC = wrapSample(uFrom, vWorld, vWorldN);
 vec4 toC = wrapSample(uTo, vWorld, vWorldN);
+vec4 fromC = toC;
+if (uProgress < 1.0) fromC = wrapSample(uFrom, vWorld, vWorldN);
 // ink pools darker just behind the front and dries back to its own colour
 float wet = printed * (1.0 - smoothstep(0.0, 0.025, reach - front)) * (1.0 - smoothstep(0.85, 1.0, uProgress));
 diffuseColor.rgb *= mix(fromC.rgb, toC.rgb * (1.0 - 0.3 * wet), printed);
