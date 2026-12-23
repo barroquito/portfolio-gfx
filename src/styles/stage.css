@@ -179,7 +179,7 @@ body:not(.loaded) .sig { visibility: hidden; }
 .contact { position: fixed; inset: 0; width: 100%; height: 100lvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: var(--paper); overflow: clip; }
 .contact::backdrop { background: none; }
 .contact.closing .contact-line { pointer-events: none; }
-.contact-cta, .contact-label { touch-action: manipulation; } /* quick taps are taps, not a zoom */
+.contact-cta, .contact-label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; } /* quick taps are taps, not a zoom, and flash no square */
 .contact-vinyl, .contact-lines { position: absolute; border-radius: 50%; pointer-events: none; }
 .contact-line { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: 400 1em/1 Anton, 'Inter Variable', sans-serif; text-transform: uppercase; text-decoration: none; pointer-events: auto; transition: color .25s; }
 .contact-line span { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; white-space: pre; }
