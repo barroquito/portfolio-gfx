@@ -212,4 +212,11 @@ body:not(.loaded) .contact-cta { visibility: hidden; }
   .contact-cta { left: 1rem; }
   .shelf { left: calc(1.75rem + var(--cta)); }
 }
+/* upright phones: a record opens like a sleeve, title and deck, with the text just showing underneath; once it is read the deck
+   shrinks into the bottom corner (corner() in turntable-scene.ts), over the paper fade and clipped to it, so its ink never tints the pieces */
+@media (max-width: 860px) and (orientation: portrait) {
+  body:not(.no-gl) .case-head { min-height: calc(78svh - 8rem); margin-bottom: 0; }
+  #stage { clip-path: inset(0); transition: clip-path .8s cubic-bezier(.65,0,.35,1); }
+  .reading #stage { z-index: 95; pointer-events: none; clip-path: inset(calc(100svh - var(--cta) - 3.5rem) 0 0); }
+}
 @media (prefers-reduced-motion: reduce) { .contact-ring { animation: none; } }

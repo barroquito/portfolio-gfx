@@ -202,7 +202,11 @@ try {
     const at = sc.pickChassis(e.clientX, e.clientY); // easter egg: a new print soaks into the chassis, nothing on the page points to it
     if (at) sc.nextFinish(at);
   });
-  addEventListener('scroll', () => { sc.scroll((scrollY - lastY) / innerHeight); lastY = scrollY; }, { passive: true });
+  addEventListener('scroll', () => {
+    sc.scroll((scrollY - lastY) / innerHeight); lastY = scrollY;
+    const reading = scrollY > 8;
+    if (reading !== body.classList.contains('reading')) { body.classList.toggle('reading', reading); sc.corner(reading); }
+  }, { passive: true });
 } catch (err) {
   console.warn('WebGL unavailable, using the record list instead', err);
   failed = true;
