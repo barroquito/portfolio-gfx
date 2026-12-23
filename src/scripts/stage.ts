@@ -3,7 +3,8 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createTurntableScene, NEEDLE, type PageMotion, type TurntableScene } from './turntable-scene';
 import { lenis } from './smooth-scroll';
-import { enter, switcher } from './entradas';
+import { inkReveal } from './ink-reveal';
+import { openContact } from './contact';
 
 gsap.registerPlugin(ScrollTrigger);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,20 +39,11 @@ function glitch(el: Element) {
 function mountCase(article: HTMLElement) {
   triggers.forEach(t => t.kill());
   triggers = [];
-  const mode = body.dataset.entradas!;
-  if (!reduced && mode !== 'actual') triggers.push(enter(article, mode));
-  else article.querySelectorAll<HTMLElement>('.reveal').forEach(el => {
-    if (reduced) return el.classList.add('in');
-    triggers.push(ScrollTrigger.create({
-      trigger: el, start: 'top 88%', once: true,
-      onEnter: () => { el.classList.add('in'); if (el.matches('.chapter-title, .piece')) glitch(el); },
-    }));
-  });
-  // pieces drift inside their frame while scrolling (individual translate/scale props, so it never fights the reveal transform);
+  if (reduced) article.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+  else triggers.push(inkReveal(article));
+  // pieces drift inside their frame while scrolling (--py sits on the figure, so the canvas of ink-reveal.ts drifts with the media);
   // a short drift that trails the scroll by a second reads as weight, not as a jolt
   if (!reduced) article.querySelectorAll<HTMLElement>('.piece').forEach(fig => {
-    const m = fig.querySelector('img, video');
-    if (!m) return;
     const tw = gsap.fromTo(fig, { '--py': '-3.5%' }, { '--py': '3.5%', ease: 'none',
       scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: 1 } });
     triggers.push(tw.scrollTrigger!);
@@ -156,7 +148,7 @@ function go(target: number, push = true) {
 
 shelf.forEach(b => b.addEventListener('click', () => go(Number(b.dataset.open))));
 back.addEventListener('click', () => go(-2));
-addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector(':popover-open')) go(-2); }); // Escape first closes the contact menu
+addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) go(-2); }); // Escape first closes the contact
 addEventListener('popstate', () => { const t = fromHash(); if (t !== null) go(t, false); });
 cases.forEach(c => (c.tabIndex = -1));
 document.querySelectorAll('video').forEach(v => {
@@ -211,18 +203,7 @@ try {
   document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
 }
 
-switcher(() => {
-  const article = cases.find(c => !c.hidden);
-  if (!article) return;
-  article.classList.add('rearm'); // no transitions while everything goes back to its start
-  article.querySelectorAll('.reveal.in').forEach(el => el.classList.remove('in'));
-  void article.offsetWidth;
-  article.classList.remove('rearm');
-  mountCase(article);
-});
-
-if (!location.hash) location.hash = 'JP-002'; // prototype: open where there is something to compare
 const first = fromHash();
 if (first !== null && first !== -2) go(first, false);
 pump(); // anything asked for while the scene was loading
-if (location.hash === '#contacto') $('#contact-menu').showPopover(); // "Let's talk" on the project pages
+if (location.hash === '#contacto') openContact(); // "Let's talk" on the project pages
