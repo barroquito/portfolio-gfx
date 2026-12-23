@@ -223,6 +223,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   let dirty = true;
   let visible = true;
   let slowFrames = 0;
+  let compiled = false;
   const redraw = () => { dirty = true; };
   const invalidate = () => { redraw(); renderer.shadowMap.needsUpdate = true; };
 
@@ -232,28 +233,31 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     aim();
-    invalidate(); // a resized canvas is blank until the next frame
+    invalidate();
+    if (compiled) draw(); // resizing wipes the canvas, and the observer runs after this frame's tick: waiting for the next one shows a blank
   }
   /** Camera framing alone: docking runs it every frame, and setSize would rebuild the canvas buffer each time. */
   function aim() {
     const w = host.clientWidth || 1;
     const h = host.clientHeight || 1;
-    camera.aspect = w / h;
+    const small = Math.min(h, parseFloat(getComputedStyle(document.body).minHeight) || h); // 100svh: framed for the window with the browser bar showing
+    camera.aspect = w / small;
     // keep ~0.95 m of table in frame on wide screens, more distance when narrow
     const dist = 1.95 / Math.min(1, camera.aspect / 1.3);
     camera.position.set(0.18, 0.62, 0.95).normalize().multiplyScalar(dist).add(target);
     camera.lookAt(target);
     // centred: dropped below the header logo; docked on desktop: lifted to mid-height, clear of the bottom fade (phones keep it low, under the text)
     const lift = w > 860 ? 0.245 : 0;
-    camera.setViewOffset(w, h, -w * 0.24 * dock, h * (lift * dock - 0.07), w, h);
+    camera.setViewOffset(w, small, -w * 0.24 * dock, small * (lift * dock - 0.07), w, h);
     camera.updateProjectionMatrix();
-    paper.frame(w, h, dpr, dock);
+    paper.frame(w, h, Math.max(0, h - innerHeight), dpr, dock);
     redraw();
   }
   const ro = new ResizeObserver(resize);
   ro.observe(host);
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; invalidate(); });
   io.observe(host);
+  addEventListener('resize', aim); // the browser bar moves the bottom of the page, not the canvas
   resize();
   // Phones drop the GPU context of a page left in the background. three.js uploads its images again by itself, but not what was drawn on the GPU.
   renderer.domElement.addEventListener('webglcontextrestored', () => {
@@ -263,6 +267,12 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     invalidate();
   });
 
+  function draw() {
+    platter.rotation.y = -(spin + nudge);
+    renderer.render(scene, camera);
+    dirty = false;
+  }
+
   function tick(_t: number, deltaMs: number) {
     if (!visible || document.hidden) return;
     const dt = Math.min(deltaMs, 50) / 1000;
@@ -270,13 +280,12 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     push *= Math.exp(-dt / PUSH_FADE);
     if (paper.step(dt)) dirty = true;
     if (!dirty) return;
-    platter.rotation.y = -(spin + nudge);
-    renderer.render(scene, camera);
-    dirty = false;
+    draw();
     // drop to DPR 1 if frames stay slow (≈ <45 fps for 1 s)
     if (dpr > 1 && deltaMs > 22) { if (++slowFrames > 60) { dpr = 1; resize(); } } else slowFrames = 0;
   }
   await renderer.compileAsync(scene, camera); // hidden records too, so the first pick does not stall on shaders
+  compiled = true;
   gsap.ticker.add(tick);
   chassis.ready.then(redraw);
   // Every tween calls invalidate on update; this list is only for killing them on dispose.
@@ -463,6 +472,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
       gsap.ticker.remove(tick);
       ro.disconnect();
       io.disconnect();
+      removeEventListener('resize', aim);
       gsap.killTweensOf(tweened);
       chassis.dispose();
       paper.dispose();

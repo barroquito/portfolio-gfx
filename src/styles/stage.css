@@ -15,7 +15,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .skip { position: fixed; left: 1rem; top: -4rem; z-index: 50; padding: .6rem 1rem; background: var(--ink); color: var(--paper); }
 .skip:focus { top: 1rem; }
 
-#stage { position: fixed; inset: 0; z-index: 0; }
+/* as tall as the window without the phone's browser bar, so the bar sliding in and out never resizes the canvas */
+#stage { position: fixed; inset: 0 0 auto; height: 100lvh; z-index: 0; }
 #stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .8s ease; }
 .ready #stage canvas, .no-gl #stage canvas { opacity: 1; }
 
