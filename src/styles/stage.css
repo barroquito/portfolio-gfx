@@ -130,7 +130,12 @@ body[data-state='case']::before { opacity: 1; transition-delay: .8s; } /* not be
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .home-hint { pointer-events: none; position: fixed; z-index: 6; left: 50%; top: 7.5rem; translate: -50% 0; margin: 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); transition: opacity .4s; }
-[data-state='case'] .home-hint { opacity: 0; }
+.who { pointer-events: none; position: fixed; left: 0; right: 0; top: calc(1.5rem + var(--sig) * .62); /* under the signature */ margin: 0; padding-inline: 1rem; font: 12px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: center; transition: opacity .4s; }
+[data-state='case'] :is(.home-hint, .who) { opacity: 0; }
+@media (min-width: 861px) { .who span::after { content: ','; } .home-hint { left: auto; right: clamp(1rem, 3vw, 2.5rem); top: auto; bottom: 5.75rem; translate: none; } } /* over the names: the sleeves come up to the signature */
+@media (min-width: 861px) and (max-width: 1439px) { .home-hint { bottom: 8rem; } }
+@media (max-width: 860px) { .who { top: 6.2rem; font-size: 11px; } .who span { display: block; } .home-hint { top: 10rem; } }
+@media (max-height: 500px) and (orientation: landscape) { .who { right: auto; top: 1rem; max-width: 15rem; text-align: left; } .home-hint { display: none; } } /* a phone on its side: the sleeves fill the middle */
 
 /* loading screen (loader.ts): the signature comes up in ink, dries into the logo and flies to its place while the sheet lifts */
 .loader { position: fixed; inset: 0; z-index: 102; /* the signature flies over everything */ }
@@ -150,7 +155,7 @@ body[data-state='case']::before { opacity: 1; transition-delay: .8s; } /* not be
 
 
 /* All text is difference-blended, above everything, in --ink-x: near-white that prints as a neutral black on the paper (#fffbf1 - #ece8df = #131312; pure white printed navy); over the deck and art it inverts. */
-.bar, .shelf, .back, .tag, .home-hint { color: var(--ink-x); mix-blend-mode: difference; z-index: 100; }
+.bar, .shelf, .back, .tag, .home-hint, .who { color: var(--ink-x); mix-blend-mode: difference; z-index: 100; }
 .case-head, .copy, .chapter-title, .chapter-text, .piece figcaption, .end { position: relative; z-index: 80; /* under the paper fade (90), so nothing reads through the contact ring */ color: var(--ink-x); mix-blend-mode: difference; }
 .piece img, .piece video { position: relative; z-index: 5; }
 .sig, .lang, .code, .copy h3, .chapter-title { color: var(--ink-x); }
@@ -160,7 +165,7 @@ body[data-state='case']::before { opacity: 1; transition-delay: .8s; } /* not be
 .tag { background: var(--ink-x); color: #000; }
 .chapter-title { border-top-color: var(--ink-x); }
 .meta, .piece figcaption, .end, .home-hint { color: var(--ink-x); opacity: .7; }
-body:not(.loaded) :is(.bar, .shelf, .home-hint) { visibility: hidden; }
+body:not(.loaded) :is(.bar, .shelf, .home-hint, .who) { visibility: hidden; }
 
 /* no-WebGL list: an ink stroke is drawn under the title */
 .no-gl .shelf button::after { content: ''; position: absolute; left: .75rem; right: .75rem; bottom: 9px; height: 2px; background: var(--red-x); transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.65,0,.2,1); }
