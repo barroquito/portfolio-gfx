@@ -52,13 +52,13 @@ export async function createLivingPaper(renderer: THREE.WebGLRenderer, scene: TH
     uniforms: {
       ...strips, uSoft: { value: 120 },
       uBlack: { value: plates?.[0] }, uRed: { value: plates?.[1] },
-      uScale: { value: new THREE.Vector2(1, 1) }, uY: { value: new THREE.Vector2() },
+      uBelow: { value: 0 }, uScale: { value: new THREE.Vector2(1, 1) }, uY: { value: new THREE.Vector2() },
       uInk: { value: sRGB(INK) }, uRedInk: { value: sRGB(RED) },
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.99999, 1.0); }', // behind everything
     fragmentShader: `${KEEP_OUT}
 varying vec2 vUv;
-uniform sampler2D uBlack; uniform sampler2D uRed; uniform vec2 uScale; uniform vec2 uY; uniform vec3 uInk; uniform vec3 uRedInk;
+uniform sampler2D uBlack; uniform sampler2D uRed; uniform float uBelow; uniform vec2 uScale; uniform vec2 uY; uniform vec3 uInk; uniform vec3 uRedInk;
 void main() {
   // v counts sheets down from the top of the window; textures are stored bottom up
   vec2 p = vec2((vUv.x - 0.5) * uScale.x + 0.5, (vUv.y - 1.0) * uScale.y);
@@ -67,7 +67,7 @@ void main() {
   float a = k + r * (1.0 - k);
   gl_FragColor = vec4((uInk * k + uRedInk * r * (1.0 - k)) / max(a, 1e-4), a * (1.0 - keepOut())
     * (1.0 - 0.5 * inColumn(gl_FragCoord.x / uDpr)) // the text inverts what is under it: a dark mark would grey the titles
-    * smoothstep(50.0, 130.0, gl_FragCoord.y / uDpr)); // clear of the record list
+    * smoothstep(50.0, 130.0, gl_FragCoord.y / uDpr - uBelow)); // clear of the record list
 }`,
   });
   const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), proof);
@@ -109,12 +109,13 @@ void main() {
   const settle = (from: number, to: number, dt: number, lag: number) => (Math.abs(to - from) < 5e-5 ? to : from + (to - from) * (1 - Math.exp(-dt / lag)));
 
   return {
-    /** `dock` 0..1: how far the page is into a case, the only state with a text column. */
-    frame(w: number, h: number, dpr: number, dock: number) {
+    /** `below`: px of the canvas hidden under a phone's browser bar. `dock` 0..1: how far the page is into a case, the only state with a text column. */
+    frame(w: number, h: number, below: number, dpr: number, dock: number) {
       const rem = 16;
       const cta = w > 860 ? Math.min(112, Math.max(84, w * 0.07)) : 72; // --cta
-      strips.uStrips.value.set(w > 860 ? Math.min(w * 0.44, 680) + 5 * rem : w, cta + 3.5 * rem, h - 6.5 * rem, dock);
+      strips.uStrips.value.set(w > 860 ? Math.min(w * 0.44, 680) + 5 * rem : w, below + cta + 3.5 * rem, h - 6.5 * rem, dock);
       strips.uDpr.value = dpr;
+      proof.uniforms.uBelow.value = below;
       const width = Math.max(w, 900); // phones see the middle of the sheet, not all of it shrunk
       proof.uniforms.uScale.value.set(w / width, h / (width * TILE));
     },
