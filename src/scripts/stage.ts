@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createTurntableScene, NEEDLE, type PageMotion, type TurntableScene } from './turntable-scene';
 import { lenis } from './smooth-scroll';
+import { openContact } from './contact';
 
 gsap.registerPlugin(ScrollTrigger);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -153,7 +154,7 @@ function go(target: number, push = true) {
 
 shelf.forEach(b => b.addEventListener('click', () => go(Number(b.dataset.open))));
 back.addEventListener('click', () => go(-2));
-addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector(':popover-open')) go(-2); }); // Escape first closes the contact menu
+addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) go(-2); }); // Escape first closes the contact
 addEventListener('popstate', () => { const t = fromHash(); if (t !== null) go(t, false); });
 cases.forEach(c => (c.tabIndex = -1));
 document.querySelectorAll('video').forEach(v => {
@@ -211,4 +212,4 @@ try {
 const first = fromHash();
 if (first !== null && first !== -2) go(first, false);
 pump(); // anything asked for while the scene was loading
-if (location.hash === '#contacto') $('#contact-menu').showPopover(); // "Let's talk" on the project pages
+if (location.hash === '#contacto') openContact(); // "Let's talk" on the project pages
