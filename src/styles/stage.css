@@ -39,19 +39,29 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* shelf = the accessible list of records; also the whole UI when WebGL is missing */
 .shelf { pointer-events: none; position: fixed; z-index: 10; left: calc(clamp(1rem, 3vw, 2.5rem) + var(--cta) + .75rem); /* clear of the contact ring */ right: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; max-width: calc(100vw - 2rem); }
 .shelf ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
-.shelf button { pointer-events: auto; min-height: 44px; padding: 0 .75rem; border: 1px solid transparent; background: transparent; font-size: 13px; }
-.shelf button .mono { color: var(--mute); margin-right: .35em; }
-.shelf button:hover, .shelf button[aria-pressed='true'] { border-color: var(--ink); }
-.shelf button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
-.shelf button[aria-pressed='true'] .mono { color: var(--red); }
+.shelf button { pointer-events: auto; position: relative; min-width: 44px; min-height: 44px; border: 0; background: none; }
+/* the names ride one groove (groove.ts draws it behind them) */
+body:not(.no-gl) .shelf ul { gap: 0; flex-wrap: nowrap; }
+body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-items: flex-start; height: 52px; padding: 9px .75rem 0; }
+.surco-n, .surco-word { font: 400 19px/1.2 Anton, 'Inter Variable', sans-serif; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
+.surco-n { transition: opacity .6s ease; }
+.surco-dim .surco-n { opacity: .65; }
+.surco-dim button:is([aria-pressed='true'], :hover, :focus-visible) .surco-n { opacity: 1; }
+.surco-line { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; fill: none; stroke-width: 1.5; stroke-linejoin: round; }
+/* without WebGL the shelf is the whole interface: a big plain list, no groove */
 .no-gl .shelf { inset: 30% 1rem auto 1rem; }
 .no-gl .shelf ul { flex-direction: column; align-items: flex-start; }
-.no-gl .shelf button { font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 700; }
+.no-gl .shelf button { overflow: hidden; padding: 0 .75rem; border: 1px solid transparent; font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 700; transition: color .2s, background .2s, border-color .2s; }
+.no-gl .shelf .mono { position: static; display: inline; width: auto; height: auto; overflow: visible; clip-path: none; margin-right: .35em; opacity: .7; }
+.no-gl .surco-n { font: inherit; letter-spacing: normal; text-transform: none; white-space: normal; }
+.no-gl .surco-line { display: none; }
 .no-gl .home-hint { display: none; }
 .no-gl[data-state='case'] .shelf { display: none; } /* the list would sit on the text; the back button returns to it */
 
-.back { position: fixed; z-index: 11; left: clamp(1rem, 3vw, 2.5rem); top: 1.1rem; min-height: 44px; padding: 0 1rem; background: var(--ink); color: var(--paper); border: 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
-.back:hover { background: var(--red); }
+/* back: the run-out groove of a side, a line into a small spiral. It stays on screen while groove.ts winds it away, out of reach (inert) */
+.back { position: fixed; z-index: 11; left: clamp(1rem, 3vw, 2.5rem); top: 1.1rem; display: flex; align-items: flex-start; height: 44px; padding: 11px 2px 0 36px; border: 0; background: none; }
+.back[hidden] { display: flex; visibility: hidden; pointer-events: none; transition: visibility 0s 1.2s; }
+.surco-run { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; }
 
 /* case: left half, scrolls with the page while the deck stays docked right */
 .cases { pointer-events: none; } /* no stacking context: the text inside must blend with the page behind it */
@@ -99,7 +109,6 @@ body::before { content: ''; position: fixed; inset: 0; z-index: 90; pointer-even
   mask-image: linear-gradient(#000 2.6rem, transparent 6.5rem calc(100% - var(--b)), #000 calc(100% - var(--b) * .8)); }
 body[data-state='case']::before { opacity: 1; transition-delay: .8s; } /* not before the record has flown past it */
 @media (min-width: 861px) { body::before { clip-path: inset(0 calc(100% - min(44vw, 680px) - 5rem) 0 0); } } /* the column only: records change hands on the right */
-.shelf button { background: color-mix(in srgb, var(--paper) 80%, transparent); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -124,22 +133,16 @@ body[data-state='case']::before { opacity: 1; transition-delay: .8s; } /* not be
 .sig, .lang, .code, .copy h3, .chapter-title { color: var(--ink-x); }
 .lang { border-color: var(--ink-x); }
 .lang:hover { background: var(--ink-x); color: #000; }
-.shelf button { background: transparent; color: var(--ink-x); }
-.shelf button .mono, .shelf button[aria-pressed='true'] .mono { color: inherit; opacity: .7; }
-.shelf button:hover, .shelf button[aria-pressed='true'] { border-color: var(--ink-x); }
-.shelf button[aria-pressed='true'] { background: var(--ink-x); color: #000; }
-.back, .tag { background: var(--ink-x); color: #000; }
-.back:hover { background: var(--ink-x); text-decoration: underline; }
+.no-gl .shelf button[aria-pressed='true'] { border-color: var(--ink-x); background: var(--ink-x); color: #000; }
+.tag { background: var(--ink-x); color: #000; }
 .chapter-title { border-top-color: var(--ink-x); }
 .meta, .piece figcaption, .end, .home-hint { color: var(--ink-x); opacity: .7; }
 body:not(.loaded) :is(.bar, .shelf, .home-hint) { visibility: hidden; }
 
-/* shelf buttons: an ink stroke is drawn under the title */
-.shelf button { position: relative; overflow: hidden; transition: color .2s, background .2s, border-color .2s; }
-.shelf button::after { content: ''; position: absolute; left: .75rem; right: .75rem; bottom: 9px; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.65,0,.2,1); }
-.shelf button:hover::after, .shelf button:focus-visible::after { transform: scaleX(1); }
-.shelf button:not([aria-pressed='true']):hover { border-color: transparent; }
-@media (prefers-reduced-motion: reduce) { .shelf button, .shelf button::after { transition: none; } }
+/* no-WebGL list: an ink stroke is drawn under the title */
+.no-gl .shelf button::after { content: ''; position: absolute; left: .75rem; right: .75rem; bottom: 9px; height: 2px; background: var(--red-x); transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.65,0,.2,1); }
+.no-gl .shelf button:is(:hover, :focus-visible)::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .surco-n, .back[hidden], .no-gl .shelf button, .no-gl .shelf button::after { transition: none; } }
 
 /* portrait pieces pair up; the frame clips the parallax drift of the media inside it */
 .row.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
@@ -158,9 +161,7 @@ body:not(.loaded) :is(.bar, .shelf, .home-hint) { visibility: hidden; }
 .sig { position: fixed; z-index: 101; top: 1.1rem; left: 50%; translate: -50% 0; width: var(--sig); color: var(--red); }
 .bar { min-height: calc(2.2rem + var(--sig) * .62); }
 body:not(.loaded) .sig { visibility: hidden; }
-.lang:hover, .back:hover { background: var(--red-x); border-color: var(--red-x); color: #000; text-decoration: none; }
-.shelf button::after { background: var(--red-x); }
-.shelf button[aria-pressed='true'] .mono { color: #007d91; opacity: 1; } /* a lighter red than --red-x: this one prints on the dark chip */
+.lang:hover { background: var(--red-x); border-color: var(--red-x); color: #000; }
 /* chapter titles go down a hair out of register, then settle */
 .chapter-title.reveal { text-shadow: .025em 0 var(--red-x); }
 .chapter-title.reveal.in { text-shadow: 0 0 var(--red-x); }
@@ -190,8 +191,18 @@ body:not(.loaded) .sig { visibility: hidden; }
 .contact-label svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .contact-label:focus-visible { outline-color: var(--paper); }
 body:not(.loaded) .contact-cta { visibility: hidden; }
+/* phones and laptops: two rows of three, each on its own groove */
+@media (max-width: 1439px) {
+  body:not(.no-gl) .shelf ul { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; }
+  body:not(.no-gl) .shelf button { width: 100%; height: 48px; padding: 9px 4px 0; }
+  body:not(.no-gl) .surco-n { font-size: 16px; }
+}
+/* on a laptop the single row would run into the corner of the deck: keep it narrow, at the right */
+@media (min-width: 861px) and (max-width: 1439px) { body:not(.no-gl) .shelf { left: auto; width: 250px; } }
 @media (max-width: 860px) {
   :root { --cta: 72px; }
+  .back { padding-left: 34px; }
+  .surco-word { font-size: 16px; padding-top: 2px; }
   .contact-cta { left: 1rem; }
   .shelf { left: calc(1.75rem + var(--cta)); }
 }

@@ -5,6 +5,7 @@ import { createTurntableScene, NEEDLE, type PageMotion, type TurntableScene } fr
 import { lenis } from './smooth-scroll';
 import { inkReveal } from './ink-reveal';
 import { openContact } from './contact';
+import { groove } from './groove';
 
 gsap.registerPlugin(ScrollTrigger);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -141,6 +142,7 @@ function go(target: number, push = true) {
   tag.classList.remove('on');
   shelf.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.open) === target)));
   back.hidden = target === -2;
+  groove(target === -2 ? -1 : target + 1);
   lang.hash = target === -2 ? '' : hashOf(target); // the other language opens the same record
   if (pumping) { entering?.pause(); entering = null; scene?.hurry(); } // paused, not killed: removing it could leave its parent past the end, never completing
   pump();
