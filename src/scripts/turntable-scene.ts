@@ -221,7 +221,8 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
   // ---------- render loop: only while something moves ----------
   let dpr = Math.min(devicePixelRatio, 1.75);
   let dock = 0; // 0 centred, 1 docked right (via a frustum shift, so nothing in the scene moves)
-  const corner = { v: 0 }; // phones: 0 large under the title, 1 small in the corner
+  const corner = { v: 0, t: 0, on: false }; // phones: v 0 large under the title, 1 small in the corner; t the same before easing
+  let cut = 0; // px left undrawn at the top of the canvas, so the ink around the small deck never tints the pieces
   const motor = { v: 0 }; // 0 stopped .. 1 at 33⅓ rpm: the belt takes a moment to pull the platter up, and to let it go
   let push = 0; // extra rad/s from scrolling
   let spin = 0;
@@ -263,12 +264,14 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
     camera.lookAt(target);
     // centred: dropped below the header logo; docked on desktop: lifted to mid-height, clear of the bottom fade
     const lift = w > 860 ? 0.245 : 0;
+    cut = 0;
     let zoom = 1, x = -w * 0.24 * dock, y = small * (lift * dock - 0.07);
     if (w <= 860 && w < small) { // phones upright (same rule as stage.css): large under the title, then small in the corner while the text is read
       const mix = THREE.MathUtils.lerp;
       const size = mix(Math.min(1.7, (small - 450) / (0.282 * w)), Math.min(0.8, 312 / w), corner.v); // 450 = title above, fade below; the deck is 0.282 w tall
       const deckX = mix(w / 2, w - 88, corner.v), deckY = mix(small / 2 + 65, innerHeight - 60, corner.v);
       zoom = mix(1, size, dock);
+      cut = (small - 128) * corner.v ** 3 * dock; // 128 = the contact ring and the fade over it; cubed, it stays well above the deck on the way
       // zoom scales about the middle of the frame, where the deck sits a little left and low
       x = mix(0, w * (0.5 - 0.02 * size) - deckX, dock);
       y = mix(-0.07 * small, small / 2 + w * 0.146 * size - deckY, dock);
@@ -296,16 +299,30 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
 
   function draw() {
     platter.rotation.y = -(spin + nudge);
+    // Cut here and not with clip-path: a clip animated by the browser ran on its own clock, and the deck went missing behind it on phones.
+    renderer.setScissorTest(false);
+    if (cut) {
+      const { clientWidth: w, clientHeight: h } = renderer.domElement;
+      renderer.clear();
+      renderer.setScissor(0, 0, w, h - cut);
+      renderer.setScissorTest(true);
+    }
     renderer.render(scene, camera);
     dirty = false;
   }
 
+  const shrink = gsap.parseEase('power2.inOut');
   function tick(_t: number, deltaMs: number) {
     if (!visible || document.hidden) return;
     const dt = Math.min(deltaMs, 50) / 1000;
     if (motor.v > 0 && !light) { spin += motor.v * (RPM33 + push) * dt; dirty = true; }
     push *= Math.exp(-dt / PUSH_FADE);
     if (paper.step(dt)) dirty = true;
+    if (corner.t !== +corner.on) { // stepped here and not tweened: after a stalled frame it goes on from where it was instead of jumping ahead
+      corner.t = reduced ? +corner.on : THREE.MathUtils.clamp(corner.t + (corner.on ? dt : -dt) / 0.8, 0, 1);
+      corner.v = shrink(corner.t);
+      aim();
+    }
     if (light) {
       still = dirty ? 0 : still + deltaMs;
       if (dirty !== moving && (dirty || still > 200)) { moving = dirty; return resize(); } // it draws too
@@ -326,7 +343,7 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
   const tweened: object[] = [...sleeves.flatMap(s => [s.position, s.rotation]), ...records.flatMap(r => [r.position, r.rotation]),
     motor, record0.position, record0.rotation, arm.rotation];
   const dockProxy = { v: 0 };
-  tweened.push(dockProxy, corner);
+  tweened.push(dockProxy);
 
   const D = (s: number) => (reduced ? 0 : s);
   const MOVE = 'power3.inOut'; // everything that crosses the scene
@@ -418,6 +435,7 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
       const same = slot === currentIndex; // already on the platter: only the deck and the text move
       hovered = null;
       awake = false;
+      this.corner(false); // the next record opens large
       gsap.killTweensOf([arm.rotation, ...sleeves.map(s => s.position)]); // a hover still settling
       gsap.to(renderer, { toneMappingExposure: 1, duration: D(0.3) });
 
@@ -485,7 +503,7 @@ export async function createTurntableScene(host: HTMLElement, onProgress: (part:
       return play(tl().add(page.out, 0).add(() => paper.dry(redraw), 0).add(setDock(0), 0.1).add(toLayout(arcAt, 0.05, 0.8), 0.1));
     },
 
-    corner(on) { gsap.to(corner, { v: on ? 1 : 0, duration: D(0.8), ease: MOVE, overwrite: true, onUpdate: aim }); },
+    corner(on) { corner.on = on; },
 
     hurry() { running?.timeScale(3); },
 
