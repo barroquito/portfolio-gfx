@@ -52,7 +52,7 @@ function layout() {
   const ring = cta.getBoundingClientRect(), x = ring.left + ring.width / 2, y = ring.top + ring.height / 2;
   const phone = innerWidth < 700;
   const inner = ring.width / 2 * 1.25;
-  const R = Math.min(innerWidth * (phone ? .89 : .62), innerHeight * (phone ? .75 : .82), y - 66); // clear of the back button
+  const R = Math.min(innerWidth * (phone ? .89 : .34), innerHeight * (phone ? .75 : .5), y - 66); // clear of the back button
   const place = (el: HTMLElement, cx: number, cy: number, r: number) => Object.assign(el.style, { left: `${cx - r}px`, top: `${cy - r}px`, width: `${2 * r}px`, height: `${2 * r}px` });
   place(turning, x, y, R);
   place(vinyl, x, y, R + SHADOW);
