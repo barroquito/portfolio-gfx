@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createTurntableScene, NEEDLE, type PageMotion, type TurntableScene } from './turntable-scene';
 import { lenis } from './smooth-scroll';
+import { enter, switcher } from './entradas';
 
 gsap.registerPlugin(ScrollTrigger);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -21,7 +22,7 @@ const tagY = gsap.quickTo(tag, 'y', { duration: lag, ease: 'power3' });
 document.querySelectorAll('.bar, .sig, .shelf, .contact-cta').forEach(el => el.setAttribute('inert', ''));
 
 let scene: TurntableScene | null = null;
-let triggers: ScrollTrigger[] = [];
+let triggers: { kill(): void }[] = [];
 let glitchAt = 0;
 let introDone: Promise<unknown> = Promise.resolve();
 
@@ -37,7 +38,9 @@ function glitch(el: Element) {
 function mountCase(article: HTMLElement) {
   triggers.forEach(t => t.kill());
   triggers = [];
-  article.querySelectorAll<HTMLElement>('.reveal').forEach(el => {
+  const mode = body.dataset.entradas!;
+  if (!reduced && mode !== 'actual') triggers.push(enter(article, mode));
+  else article.querySelectorAll<HTMLElement>('.reveal').forEach(el => {
     if (reduced) return el.classList.add('in');
     triggers.push(ScrollTrigger.create({
       trigger: el, start: 'top 88%', once: true,
@@ -49,7 +52,7 @@ function mountCase(article: HTMLElement) {
   if (!reduced) article.querySelectorAll<HTMLElement>('.piece').forEach(fig => {
     const m = fig.querySelector('img, video');
     if (!m) return;
-    const tw = gsap.fromTo(m, { '--py': '-3.5%' }, { '--py': '3.5%', ease: 'none',
+    const tw = gsap.fromTo(fig, { '--py': '-3.5%' }, { '--py': '3.5%', ease: 'none',
       scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: 1 } });
     triggers.push(tw.scrollTrigger!);
   });
@@ -208,6 +211,17 @@ try {
   document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
 }
 
+switcher(() => {
+  const article = cases.find(c => !c.hidden);
+  if (!article) return;
+  article.classList.add('rearm'); // no transitions while everything goes back to its start
+  article.querySelectorAll('.reveal.in').forEach(el => el.classList.remove('in'));
+  void article.offsetWidth;
+  article.classList.remove('rearm');
+  mountCase(article);
+});
+
+if (!location.hash) location.hash = 'JP-002'; // prototype: open where there is something to compare
 const first = fromHash();
 if (first !== null && first !== -2) go(first, false);
 pump(); // anything asked for while the scene was loading

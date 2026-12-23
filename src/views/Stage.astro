@@ -5,6 +5,7 @@ import path from 'node:path';
 import '@fontsource-variable/inter';
 import '@fontsource/anton/latin-400.css';
 import '../styles/stage.css';
+import '../styles/entradas.css';
 import { stageCases } from '../data/stage-cases';
 import { localize, localizedPath, type Language } from '../data/language';
 
@@ -61,7 +62,7 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
     <link rel="preload" href="/models/tocadiscos-v2.glb" as="fetch" type="model/gltf-binary" crossorigin="anonymous" />
     <title>{title}</title>
   </head>
-  <body data-state="home" data-lang={language}>
+  <body data-entradas="imprenta" data-state="home" data-lang={language}>
     <a class="skip" href="#main">{t('Saltar al contenido', 'Skip to content')}</a>
     <div class="loader" aria-hidden="true"><span class="hand" set:html={svg('jorge-mark')}></span></div>
     <div id="stage" aria-hidden="true"></div>
@@ -136,6 +137,13 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
     </nav>
     <button class="back" type="button" hidden>← {t('Colección', 'Collection')}</button>
     <div class="tag mono" aria-hidden="true"></div>
+    <div class="probador" role="group" aria-label="Propuestas de entrada">
+      <button type="button" data-modo="actual" aria-pressed="false">Ahora</button>
+      <button type="button" data-modo="imprenta" aria-pressed="true">Imprenta</button>
+      <button type="button" data-modo="tinta" aria-pressed="false">Tinta</button>
+      <button type="button" data-modo="giro" aria-pressed="false">Giro</button>
+      <button type="button" aria-label="Repetir la entrada">↻</button>
+    </div>
     <noscript><style>.cases{display:block!important}.case{display:block!important}.shelf,#stage,.loader,.home-hint,.contact-cta{display:none!important}body:not(.loaded) :is(.bar,.sig){visibility:visible}.reveal{opacity:1;transform:none;transition:none}.piece.reveal :is(img,video){transform:none;clip-path:none;filter:none;mix-blend-mode:normal}body{overflow:auto!important}</style></noscript>
     <script>
       import '../scripts/stage';

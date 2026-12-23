@@ -1,0 +1,32 @@
+/* PROTOTYPE, not for main: goes with scripts/entradas.ts */
+.cases { overflow-x: clip; }
+body:not([data-entradas='actual']) .frame { position: relative; }
+[data-entradas='giro'] .piece.reveal { transition: none; }
+[data-entradas='giro'] .piece.reveal figcaption { transition: none; }
+body:not([data-entradas='actual']) .piece.reveal :is(img, video) { clip-path: none; transform: none; filter: none; mix-blend-mode: normal; opacity: 0; transition: none; }
+body:not([data-entradas='actual']) .piece.reveal.in :is(img, video) { opacity: 1; }
+body:not([data-entradas='actual']) .piece figcaption { transition: opacity .5s; }
+body:not([data-entradas='actual']) .piece.reveal:not(.in) figcaption { opacity: 0; }
+.frame .press { position: absolute; z-index: 5; inset: 0; width: 100%; height: 100%; scale: 1.12; translate: 0 var(--py, 0%); }
+.rearm * { transition: none !important; }
+body[data-entradas='giro'] .piece.reveal :is(img, video) { transform: translateX(var(--mx, 0%)) rotate(var(--mr, 0deg)); }
+
+/* A: the text is pulled too, one block from the left, the next from the right */
+[data-entradas='imprenta'] .reveal:not(.piece) { opacity: 1; transform: none; clip-path: inset(-10% 105% -10% -5%); transition: clip-path .9s cubic-bezier(.65,0,.2,1), text-shadow .9s cubic-bezier(.2,.7,.2,1) .35s; }
+[data-entradas='imprenta'] .copy.reveal:nth-of-type(even) { clip-path: inset(-10% -5% -10% 105%); }
+[data-entradas='imprenta'] .reveal.in:not(.piece) { clip-path: inset(-10% -5% -10% -5%); }
+
+/* B: the text soaks in from its first letters */
+[data-entradas='tinta'] .reveal:not(.piece) { opacity: 1; transform: none; mask: radial-gradient(ellipse at center, #000 45%, transparent 70%) no-repeat 0% 0% / 0% 0%; transition: mask-size 1.3s cubic-bezier(.3,.1,.3,1), mask-position 1.3s cubic-bezier(.3,.1,.3,1), text-shadow .9s; }
+[data-entradas='tinta'] .reveal.in:not(.piece) { mask-size: 420% 420%; mask-position: 50% 50%; }
+
+/* C: the text swings in round the same centre as the pieces */
+[data-entradas='giro'] .reveal:not(.piece) { transform-origin: 165% 50%; transform: rotate(-7deg); transition: opacity .7s, transform 1.1s cubic-bezier(.2,.7,.2,1), text-shadow .9s; }
+[data-entradas='giro'] .reveal.in:not(.piece) { transform: none; }
+
+.probador { position: fixed; z-index: 102; top: 1.1rem; right: calc(clamp(1rem, 3vw, 2.5rem) + 56px); display: flex; gap: 2px; padding: 4px; background: var(--ink); color: var(--paper); font-size: 13px; }
+.probador button { min-height: 40px; padding: 0 .8rem; border: 0; background: none; color: inherit; }
+.probador button[aria-pressed='true'] { background: var(--red); color: #fff; }
+.probador button:not([aria-pressed='true']):hover { background: #3a3835; }
+body:not(.loaded) .probador { visibility: hidden; }
+@media (max-width: 860px) { .probador { top: auto; bottom: 1.6rem; right: 1rem; } .probador button { min-height: 44px; padding: 0 .6rem; } }
