@@ -132,18 +132,18 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
       </svg>
     </button>
     <dialog class="contact" aria-label={t('Contacto', 'Contact')}>
-      <div class="contact-shadow"></div>
-      {[
-        { href: 'mailto:jorgepindado.gfx@gmail.com', text: 'jorgepindado.gfx@gmail.com' },
-        { text: t('Hablemos', 'Let’s talk') },
-        { href: '/CV-Jorge-Pindado-ES.pdf', hreflang: 'es', download: true, text: t('Descargar CV', 'Download CV (Spanish)') },
-        { type: 'button', text: t('Copiar dirección', 'Copy address'), 'data-done': t('Copiada', 'Copied') },
-      ].map(({ text, ...rest }, i) => {
-        const Tag = rest.href ? 'a' : rest.type ? 'button' : 'h2';
-        return <Tag class="contact-disc" {...rest}><svg><path id={`contact-track-${i}`} fill="none" /><text><textPath href={`#contact-track-${i}`}>{text}</textPath></text></svg></Tag>;
-      })}
-      <div class="contact-disc contact-run"></div>
-      <div class="contact-shine"></div>
+      <canvas class="contact-vinyl" aria-hidden="true"></canvas>
+      <div class="contact-lines">
+        {[
+          { href: 'mailto:jorgepindado.gfx@gmail.com', text: 'jorgepindado.gfx@gmail.com' },
+          { text: t('Hablemos', 'Let’s talk') },
+          { href: '/CV-Jorge-Pindado-ES.pdf', hreflang: 'es', download: true, text: t('Descargar CV', 'Download CV (Spanish)') },
+          { type: 'button', text: t('Copiar dirección', 'Copy address'), 'data-done': t('Copiada', 'Copied') },
+        ].map(({ text, ...rest }) => {
+          const Tag = rest.href ? 'a' : rest.type ? 'button' : 'h2';
+          return <Tag class="contact-line" aria-label={text} {...rest} />;
+        })}
+      </div>
       <button class="contact-label" type="button" aria-label={t('Cerrar', 'Close')}>
         <i></i>
         <svg class="contact-ring" viewBox="0 0 100 100" aria-hidden="true"><text><textPath href="#contact-ring" textLength="232" lengthAdjust="spacing">{t('Cerrar · Cerrar · Cerrar · ', 'Close · Close · Close · ')}</textPath></text></svg>

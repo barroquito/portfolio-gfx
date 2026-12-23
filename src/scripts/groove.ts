@@ -1,5 +1,4 @@
 // The record names ride one groove that sounds under the pointer and under the open record; "back" is the run-out spiral.
-import { Spring, STEP } from './spring';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const shelf = document.querySelector<HTMLElement>('.shelf')!;
@@ -21,7 +20,15 @@ const AMP = 8; // px, at the crest
 const wave = (i: number, x: number, at: number) => WAVES[i].reduce((sum, [l, w, f], k) => sum + w * Math.sin(2 * Math.PI * x / l + k * 1.9 + i + f * at), 0);
 const envelope = (u: number) => (Math.abs(u) < 1 ? Math.cos(Math.PI * u / 2) ** 2 : 0);
 
-const spring = (x: number, k: number, c: number, unit = .001) => { const s = new Spring(x, unit); s.pull(x, k, c); return s; };
+const STEP = 1 / 120;
+class Spring {
+  v = 0; to: number;
+  constructor(public x: number, readonly k: number, readonly c: number, readonly unit: number) { this.to = x; }
+  step(h: number) { this.v += ((this.to - this.x) * this.k - this.v * this.c) * h; this.x += this.v * h; }
+  get still() { return Math.abs(this.to - this.x) < this.unit && Math.abs(this.v) < this.unit * 10; }
+  snap() { this.x = this.to; this.v = 0; }
+}
+const spring = (x: number, k: number, c: number, unit = .001) => new Spring(x, k, c, unit);
 const cx = spring(0, 80, 18, .05), hw = spring(40, 80, 18, .05); // centre and half width of the travelling packet
 const mix = buttons.map(() => spring(0, 80, 18)); // and its shape, blended between records
 const over = buttons.map(() => spring(0, 110, 21)); // packets under the pointer
