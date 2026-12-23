@@ -270,3 +270,17 @@ const first = fromHash();
 if (first !== null && first !== -2) go(first, false);
 pump(); // anything asked for while the scene was loading
 if (location.hash === '#contacto') openContact(); // "Let's talk" on the project pages
+
+// PROTOTIPO: selector de propuestas tipográficas
+const TYPES = ['Actual', 'Cartel', 'Hi-fi', 'Setentera', 'Silencio', 'Fotocopia'];
+document.body.insertAdjacentHTML('beforeend', `<div class="pv" role="group" aria-label="Propuestas tipográficas"><p aria-live="polite"></p><div>${TYPES.map((n, i) => `<button aria-label="${n}">${i || 'Actual'}</button>`).join('')}</div></div>`);
+const pick = async (v: number) => {
+  body.dataset.v = String(v);
+  document.querySelectorAll('.pv button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === v)));
+  document.querySelector('.pv p')!.textContent = v ? `${v}. ${TYPES[v]}` : 'Como está ahora';
+  await document.fonts.load(`100px ${getComputedStyle(body).getPropertyValue('--display')}`).catch(() => {});
+  await document.fonts.ready;
+  dispatchEvent(new Event('retype')); dispatchEvent(new Event('resize'));
+};
+document.querySelectorAll<HTMLButtonElement>('.pv button').forEach((b, i) => (b.onclick = () => pick(i)));
+pick(1);

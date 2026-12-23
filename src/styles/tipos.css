@@ -1,0 +1,69 @@
+/* PROTOTIPO: cinco propuestas tipográficas */
+:is(.case h2, .chapter-title, .next-name, .surco-n, .surco-word, .contact-line) { text-transform: var(--case, uppercase) !important; }
+
+/* 1 Cartel: one British gothic family, from the poster to the credits */
+[data-v='1'] { --display: 'Special Gothic Condensed One', sans-serif; --text: 'Special Gothic Variable', sans-serif; --mono: 'Special Gothic Variable', sans-serif; --cap: .72; }
+[data-v='1'] .case h2 { font-size: clamp(4rem, 8.6vw, 8.2rem); line-height: .84; letter-spacing: -.012em; }
+[data-v='1'] .chapter-title { font-size: clamp(1.9rem, 3.4vw, 2.8rem); }
+[data-v='1'] :is(.surco-n, .surco-word) { font-size: 21px; letter-spacing: .015em; }
+
+/* 2 Hi-fi: wide capitals, credits like the lettering on an amplifier */
+[data-v='2'] { --display: 'Special Gothic Expanded One', sans-serif; --text: 'Instrument Sans Variable', sans-serif; --mono: 'Martian Mono Variable', monospace; --cap: .72; }
+[data-v='2'] .case h2 { font-size: clamp(2.7rem, 6.2vw, 5.9rem); line-height: .92; letter-spacing: -.03em; }
+[data-v='2'] .chapter-title { font-size: clamp(1.25rem, 2.2vw, 1.8rem); line-height: 1.05; letter-spacing: -.015em; }
+[data-v='2'] .next-name { font-size: clamp(1.8rem, 3vw, 2.7rem); letter-spacing: -.02em; }
+[data-v='2'] :is(.surco-n, .surco-word) { font-size: 13px; line-height: 23px; letter-spacing: 0; }
+
+/* 3 Setentera: a fat soft roman, as on the back of a seventies sleeve */
+[data-v='3'] { --display: 'Caprasimo', serif; --text: 'Hanken Grotesk Variable', sans-serif; --mono: 'Hanken Grotesk Variable', sans-serif; --cap: .7; --case: none; }
+[data-v='3'] .case h2 { font-size: clamp(3.3rem, 7.4vw, 7rem); line-height: .9; letter-spacing: -.025em; }
+[data-v='3'] .chapter-title { font-size: clamp(1.6rem, 2.7vw, 2.2rem); line-height: 1; letter-spacing: -.01em; }
+[data-v='3'] .next-name { font-size: clamp(2.2rem, 3.7vw, 3.3rem); letter-spacing: -.02em; }
+[data-v='3'] :is(.surco-n, .surco-word) { font-size: 18px; letter-spacing: 0; }
+
+/* 4 Silencio: one quiet grotesque in lower case; the sleeves do the shouting */
+[data-v='4'] { --display: 'Schibsted Grotesk Variable', sans-serif; --text: 'Schibsted Grotesk Variable', sans-serif; --mono: 'Schibsted Grotesk Variable', sans-serif; --cap: .72; --case: none; --dw: 500; }
+[data-v='4'] .case h2 { font-size: clamp(3.4rem, 7.6vw, 7.2rem); line-height: .9; letter-spacing: -.055em; }
+[data-v='4'] .chapter-title { font-size: clamp(1.5rem, 2.5vw, 2.1rem); line-height: 1; letter-spacing: -.035em; }
+[data-v='4'] .next-name { letter-spacing: -.045em; }
+[data-v='4'] :is(.surco-n, .surco-word) { font-size: 18px; letter-spacing: -.015em; }
+
+/* 5 Fotocopia: a roman worn by the copier in the titles, clean in the text, typewriter credits */
+[data-v='5'] { --display: 'Redaction 20', serif; --text: 'Redaction', Georgia, serif; --mono: 'Courier Prime', monospace; --cap: .7; --case: none; }
+[data-v='5'] .case h2 { font-size: clamp(3.6rem, 8.2vw, 7.8rem); line-height: .86; letter-spacing: -.04em; }
+[data-v='5'] .chapter-title { font-size: clamp(1.9rem, 3.2vw, 2.7rem); line-height: .95; letter-spacing: -.02em; }
+[data-v='5'] .next-name { font-size: clamp(2.6rem, 4.4vw, 4rem); letter-spacing: -.03em; }
+[data-v='5'] :is(.surco-n, .surco-word) { font-family: 'Redaction', serif; font-weight: 700; font-size: 19px; letter-spacing: 0; }
+
+/* the small lines leave the capitals and the spacing behind where the credits are not a typewriter or a panel */
+:is([data-v='1'], [data-v='3'], [data-v='4']) :is(.meta, .copy h3, .piece figcaption, .end, .who, .home-hint, .big-cap, .next-text .mono) { font-size: 14px; letter-spacing: 0; text-transform: none; }
+:is([data-v='1'], [data-v='3'], [data-v='4']) .copy h3 { font-size: 16px; font-weight: 650; }
+[data-v='2'] :is(.meta, .copy h3, .piece figcaption, .end, .who, .home-hint) { font-size: 11px; letter-spacing: .01em; }
+[data-v='5'] :is(.meta, .copy h3, .piece figcaption, .end, .who, .home-hint, .big-cap, .next-text .mono) { font-size: 14px; letter-spacing: 0; text-transform: none; }
+[data-v='5'] { font-size: 18px; }
+
+@media (max-width: 1439px) {
+  [data-v='1']:not(.no-gl) .surco-n { font-size: 18px; }
+  [data-v='2']:not(.no-gl) .surco-n { font-size: 11px; line-height: 20px; }
+  [data-v='3']:not(.no-gl) .surco-n, [data-v='4']:not(.no-gl) .surco-n { font-size: 15px; line-height: 20px; }
+  [data-v='5']:not(.no-gl) .surco-n { font-size: 16px; line-height: 20px; }
+}
+@media (min-width: 861px) and (max-width: 1439px) { [data-v='2']:not(.no-gl) .shelf { width: 290px; } }
+
+.pv { position: fixed; z-index: 200; left: 50%; bottom: .75rem; translate: -50% 0; display: grid; justify-items: center; gap: .3rem; font: 13px/1.3 system-ui, sans-serif; letter-spacing: 0; }
+.pv div { display: flex; background: #141312; border-radius: 99px; padding: 3px; }
+.pv button { min-width: 38px; height: 38px; border: 0; border-radius: 99px; background: none; color: #ece8df; font: 600 14px system-ui, sans-serif; padding: 0 .6rem; }
+.pv button[aria-pressed='true'] { background: #e0391f; color: #fff; }
+.pv p { margin: 0; padding: .15rem .6rem; background: #ece8df; border-radius: 99px; color: #141312; white-space: nowrap; }
+@media (min-width: 861px) { .pv { left: auto; right: 104px; top: 20px; bottom: auto; translate: none; } }
+@media (max-width: 860px) {
+  .pv { bottom: 104px; } [data-state='home'] .pv { top: 200px; bottom: auto; }
+  [data-v='1'] .surco-word { font-size: 18px; } [data-v='2'] .surco-word { font-size: 11px; }
+  :is([data-v='3'], [data-v='4']) .surco-word { font-size: 15px; line-height: 21px; } [data-v='5'] .surco-word { font-size: 16px; line-height: 21px; }
+}
+:is([data-v='2'], [data-v='5']) .meta { line-height: 1.5; }
+[data-v] .piece { min-width: 0; } [data-v='5'] .piece figcaption { font-size: 13px; overflow-wrap: anywhere; }
+/* the single row starts clear of the corner of the deck, as it does today */
+@media (min-width: 1440px) and (max-width: 1799px) {
+  [data-v='2'] .surco-n { font-size: 11.5px; } [data-v='3'] .surco-n { font-size: 15.5px; } [data-v='4'] .surco-n { font-size: 16px; } [data-v='5'] .surco-n { font-size: 16px; }
+}

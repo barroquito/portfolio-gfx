@@ -187,3 +187,4 @@ const observer = new ResizeObserver(() => { layout(); run(); });
 observer.observe(shelf);
 observer.observe(back);
 document.fonts.ready.then(() => { layout(); run(); });
+addEventListener('retype', () => { layout(); run(); });
