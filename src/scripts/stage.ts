@@ -91,7 +91,7 @@ async function pump() {
       } else if (goal === -2) await scene.close(page); else await scene.select(goal, page);
       synced = entering ? goal : NaN; // cancelled on the way: its text never came in
     }
-  } finally { pumping = false; }
+  } finally { pumping = false; letScroll(); }
 }
 
 // The squeegee: ink is pulled off, and laid on, from left to right. Percentages leave room for accents and overhang.
@@ -103,9 +103,11 @@ function pageMotion(goal: number): PageMotion {
   const out = gsap.timeline();
   const enter = gsap.timeline();
   // block by block: a clip on the whole article would isolate it and break the difference blending
-  const blocks = leaving ? [...leaving.querySelectorAll('.case-head, .copy, .chapter-title, .chapter-text, .frame, figcaption, .end')]
+  const blocks = leaving ? [...leaving.querySelectorAll('.case-head, .copy, .chapter-title, .chapter-text, .frame, figcaption, .end, .next-text')]
     .filter(el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }) : [];
   if (blocks.length) out.fromTo(blocks, { clipPath: WIPE.shown }, { clipPath: WIPE.gone, duration: 0.3, ease: 'power2.inOut' });
+  const sleeve = leaving?.querySelector('.next-disc');
+  if (sleeve) out.to(sleeve, { opacity: 0, duration: 0.3, ease: 'power2.inOut', clearProps: 'opacity' }, 0);
   out.add(() => { swap(goal); blocks.forEach(el => ((el as HTMLElement).style.clipPath = '')); });
   if (next) {
     const h2 = next.querySelector('h2')!;
@@ -113,6 +115,7 @@ function pageMotion(goal: number): PageMotion {
     out.add(() => { gsap.set(head, { clipPath: WIPE.hidden }); h2.classList.add('glitch'); });
     enter.add(toTop, 0); // whatever was still scrolling while the records changed
     enter.to(head, { clipPath: WIPE.shown, duration: 0.5, stagger: 0.06, ease: 'power3.inOut', clearProps: 'clipPath' }, 0);
+    enter.add(letScroll, 0.5);
     enter.add(() => h2.classList.remove('glitch'), NEEDLE); // the needle lands: the title settles into register
     enter.add(() => mountCase(next), NEEDLE - 0.2);
   }
@@ -135,6 +138,8 @@ function swap(target: number) {
   if (target === -2) return shelf[from]?.focus({ preventScroll: true }); // back to the button that opened it
   const article = cases[target + 1];
   article.querySelectorAll('.reveal.in').forEach(el => el.classList.remove('in'));
+  article.querySelector('.next')?.classList.remove('pulled');
+  article.querySelector<HTMLElement>('.next')?.style.removeProperty('--out');
   article.focus({ preventScroll: true });
 }
 
@@ -142,9 +147,19 @@ const hashOf = (i: number) => (i === -2 ? location.pathname + location.search : 
 // null = a hash that is not ours (#main from the skip link, anything typed by hand)
 const fromHash = (): number | null => (location.hash ? (location.hash.match(/^#JP-00([0-5])$/) ? Number(location.hash[6]) - 1 : null) : -2);
 
+// A wheel or trackpad still turning when the record changes must not scroll the new one: the page holds until it goes quiet.
+let wheelAt = 0, wheelGap = 0, holding = 0;
+addEventListener('wheel', () => { const now = performance.now(); wheelGap = now - wheelAt; wheelAt = now; }, { passive: true, capture: true });
+function holdScroll() { clearTimeout(holding); holding = 0; lenis?.stop(); }
+function letScroll() {
+  clearTimeout(holding);
+  if (performance.now() - wheelAt < 150) holding = window.setTimeout(letScroll, 60); else lenis?.start();
+}
+
 function go(target: number, push = true) {
   if (target === want) return;
   want = target;
+  holdScroll();
   if (push) history.pushState(null, '', hashOf(target));
   tag.classList.remove('on');
   shelf.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.open) === target)));
@@ -158,17 +173,47 @@ function go(target: number, push = true) {
 shelf.forEach(b => b.addEventListener('click', () => go(Number(b.dataset.open))));
 document.querySelectorAll<HTMLButtonElement>('.next').forEach(b => {
   b.addEventListener('click', () => go(Number(b.dataset.next)));
-  new IntersectionObserver(([e]) => b.classList.toggle('seen', e.isIntersecting), { threshold: 0.6 }).observe(b); // the vinyl slides out
+  new IntersectionObserver(([e]) => b.classList.toggle('seen', e.isIntersecting), { threshold: 0.6 }).observe(b.querySelector('.next-disc')!); // the vinyl peeks out
 });
+// Past the last piece the next sleeve stays put and the scroll pulls its vinyl out; once it is out, that record goes on.
+// Without motion there is only the button.
+if (!reduced) {
+  body.classList.add('pull');
+  const vinyl = { out: 0 };
+  let at: HTMLButtonElement | null = null; // the sleeve being pulled
+  let since = 0;
+  let owed = false; // the page flew here in one flick: it takes one more push to go on
+  const turn = () => {
+    if (!at) return;
+    at.style.setProperty('--out', String(vinyl.out));
+    if (vinyl.out < 0.995 || owed || synced !== want || document.querySelector('dialog[open]')) return;
+    const b = at;
+    at = null;
+    go(Number(b.dataset.next));
+  };
+  addEventListener('scroll', () => {
+    const b = document.querySelector<HTMLButtonElement>('.case:not([hidden]) .next');
+    if (!b || synced !== want) return;
+    const r = b.getBoundingClientRect(), top = parseFloat(getComputedStyle(b.firstElementChild!).top);
+    const p = gsap.utils.clamp(0, 1, (top - r.top) / (r.height - innerHeight + top));
+    if (!p && !vinyl.out) { at = null; return; }
+    if (at !== b) { at = b; since = performance.now(); vinyl.out = 0; owed = false; }
+    if (p > 0.98 && performance.now() - since < 700) owed = true;
+    else if (p < 0.9) owed = false;
+    b.classList.toggle('pulled', p > 0);
+    gsap.to(vinyl, { out: p > 0.98 ? 1 : p, duration: 0.45, ease: 'power2.out', overwrite: true, onUpdate: turn });
+  }, { passive: true });
+  const push = () => { if (owed && performance.now() - since > 900) { owed = false; turn(); } };
+  let finger = 0;
+  addEventListener('wheel', e => { if (e.deltaY > 0 && wheelGap > 200) push(); }, { passive: true });
+  addEventListener('touchstart', e => { finger = e.touches[0].clientY; }, { passive: true });
+  addEventListener('touchmove', e => { if (finger - e.touches[0].clientY > 12) push(); }, { passive: true });
+  addEventListener('keydown', e => { if (['ArrowDown', 'PageDown', 'End', ' '].includes(e.key)) push(); });
+}
 back.addEventListener('click', () => go(-2));
 addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) go(-2); }); // Escape first closes the contact
 addEventListener('popstate', () => { const t = fromHash(); if (t !== null) go(t, false); });
 cases.forEach(c => (c.tabIndex = -1));
-document.querySelectorAll('video').forEach(v => {
-  const toggle = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
-  v.addEventListener('click', toggle);
-  v.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); } });
-});
 
 const making = createTurntableScene(stage, progress);
 try {

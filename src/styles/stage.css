@@ -83,13 +83,12 @@ body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-i
 .chapter-text { max-width: 34rem; }
 .piece { margin: 0 0 2.5rem; }
 .piece img, .piece video { display: block; width: 100%; aspect-ratio: var(--ratio); object-fit: cover; background: #dcd7cb; }
-.piece video { cursor: pointer; }
 .piece figcaption { margin-top: .5rem; font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
 .end { margin-top: 6rem; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
 
 /* the next record, after the last piece: its sleeve, with the vinyl showing. No opacity, mask or z-index on the button: they would isolate the text from the page it blends with */
-.next { display: grid; gap: 1.5rem; width: 100%; margin-top: 5rem; padding: 0; border: 0; background: none; text-align: left; }
-.next-disc { position: relative; width: min(56%, 300px); aspect-ratio: 1; }
+.next { --d: min(24vw, 300px); display: block; width: 100%; margin-top: 5rem; padding: 0; border: 0; background: none; text-align: left; }
+.next-disc { display: block; position: relative; width: var(--d); aspect-ratio: 1; }
 .next-disc img, .next-disc .hand svg { display: block; width: 100%; height: 100%; }
 .next-disc .hand { color: var(--red); }
 .next-sleeve { position: absolute; inset: 0; display: grid; place-items: center; background: #f4f0e6; box-shadow: 10px 14px 26px rgb(42 26 16 / .28), 2px 3px 5px rgb(42 26 16 / .2); }
@@ -100,7 +99,17 @@ body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-i
 .next-disc .next-vinyl .hand { padding: 5%; background: #f4f0e6; }
 .next.seen .next-vinyl { translate: 38% 0; rotate: 40deg; }
 .next:is(:hover, :focus-visible) .next-vinyl { translate: 52% 0; rotate: 75deg; }
-.next-text { position: relative; z-index: 80; color: var(--ink-x); mix-blend-mode: difference; }
+.pull .next.pulled .next-vinyl { translate: calc(38% + 66% * var(--out, 0)) 0; rotate: calc(40deg + 320deg * var(--out, 0)); transition: none; }
+/* scrolling on pulls the vinyl out (stage.ts): sleeve and name hold still at mid height for --run, then that record goes on */
+.pull .case { padding-bottom: 0; }
+.pull .next { --run: 75svh; --rest: calc(50svh - (var(--d) + 8rem) / 2); pointer-events: none; }
+.pull .next > * { pointer-events: auto; }
+.pull .next::after { content: ''; display: block; height: calc(var(--run) + var(--rest)); }
+.pull .next-disc { position: sticky; top: var(--rest); }
+.next-text { display: block; margin-top: 1.5rem; position: relative; z-index: 80; color: var(--ink-x); mix-blend-mode: difference; }
+.pull .next-text { position: sticky; top: calc(var(--rest) + var(--d) + 1.5rem); }
+.next:focus-visible { outline: none; }
+.next:focus-visible .next-text { outline: 2px solid; outline-offset: 6px; }
 .next-name { display: block; margin-top: .5rem; font: 400 clamp(2.4rem, 4vw, 3.6rem)/.95 Anton, 'Inter Variable', sans-serif; text-transform: uppercase; transition: color .3s; }
 .next:is(:hover, :focus-visible) .next-name { color: var(--red-x); }
 
@@ -113,6 +122,7 @@ body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-i
 
 @media (max-width: 860px) {
   .case { width: auto; margin-inline: 1rem; }
+  .next { --d: min(44vw, 40svh, 220px); }
     [data-state='case'] .shelf { display: none; }
   .shelf { left: 1rem; right: 1rem; }
   .shelf ul { justify-content: flex-start; }
@@ -238,8 +248,8 @@ body:not(.loaded) .contact-cta { visibility: hidden; }
    shrinks into the bottom corner (corner() in turntable-scene.ts), over the paper fade and clipped to it, so its ink never tints the pieces */
 @media (max-width: 860px) and (orientation: portrait) {
   body:not(.no-gl) .case-head { min-height: calc(78svh - 8rem); margin-bottom: 0; }
-  #stage { clip-path: inset(0); transition: clip-path .8s cubic-bezier(.65,0,.35,1); }
-  .reading #stage { z-index: 95; pointer-events: none; clip-path: inset(calc(100svh - var(--cta) - 3.5rem) 0 0); }
+  #stage { clip-path: inset(0); transition: clip-path .2s; }
+  .reading #stage { z-index: 95; pointer-events: none; clip-path: inset(calc(100svh - var(--cta) - 3.5rem) 0 0); transition: clip-path .8s cubic-bezier(.65,0,.35,1); }
 }
 @media (prefers-reduced-motion: reduce) { .contact-ring { animation: none; } }
 
@@ -253,8 +263,11 @@ body:not(.loaded) .contact-cta { visibility: hidden; }
 .big-table { background: #141312; }
 .big-view { cursor: zoom-in; touch-action: none; user-select: none; }
 .near .big-view { cursor: grab; }
-.big-view img { position: absolute; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.big-view :is(img, video) { position: absolute; max-width: none; transform-origin: 0 0; pointer-events: none; }
 .big-cap { position: absolute; inset: auto clamp(1rem, 3vw, 2.5rem) 1.5rem; margin: 0; display: flex; justify-content: center; gap: 2rem; font: 11px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
+.big-view [hidden] { display: none; }
+.big-view:has(video:not([hidden])) { cursor: pointer; }
+.big .big-pause { top: 1rem; left: clamp(.6rem, 2.6vw, 2rem); width: auto; font: 11px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .big-cap b { font-weight: 400; white-space: nowrap; }
 .big button { position: absolute; top: calc(50% - 34px); width: 44px; height: 44px; padding: 10px; border: 0; background: none; mix-blend-mode: difference; touch-action: manipulation; }
 .big button:focus-visible { outline: 2px solid; outline-offset: -4px; }
