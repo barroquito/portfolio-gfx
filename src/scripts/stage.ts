@@ -13,6 +13,7 @@ const shelf = [...document.querySelectorAll<HTMLButtonElement>('.shelf [data-ope
 const back = $<HTMLButtonElement>('.back');
 const tag = $('.tag');
 const stage = $('#stage');
+const lang = $<HTMLAnchorElement>('.lang');
 const lag = reduced ? 0 : 0.35;
 const tagX = gsap.quickTo(tag, 'x', { duration: lag, ease: 'power3' });
 const tagY = gsap.quickTo(tag, 'y', { duration: lag, ease: 'power3' });
@@ -145,6 +146,7 @@ function go(target: number, push = true) {
   tag.classList.remove('on');
   shelf.forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.open) === target)));
   back.hidden = target === -2;
+  lang.hash = target === -2 ? '' : hashOf(target); // the other language opens the same record
   if (pumping) { entering?.pause(); entering = null; scene?.hurry(); } // paused, not killed: removing it could leave its parent past the end, never completing
   pump();
 }
@@ -154,10 +156,17 @@ back.addEventListener('click', () => go(-2));
 addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector(':popover-open')) go(-2); }); // Escape first closes the contact menu
 addEventListener('popstate', () => { const t = fromHash(); if (t !== null) go(t, false); });
 cases.forEach(c => (c.tabIndex = -1));
+document.querySelectorAll('video').forEach(v => {
+  const toggle = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
+  v.addEventListener('click', toggle);
+  v.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); } });
+});
 
+const making = createTurntableScene(stage);
 try {
   const minLoad = new Promise(r => setTimeout(r, reduced ? 0 : 1400)); // let the mark finish inking
-  const [made] = await Promise.all([createTurntableScene(stage), minLoad]);
+  const stalled = new Promise<never>((_, reject) => setTimeout(reject, 25000, new Error('the 3D scene took too long')));
+  const [made] = await Promise.race([Promise.all([making, minLoad]), stalled]);
   scene = made;
   const sc = scene;
   body.classList.add('loaded', 'ready');
@@ -194,6 +203,7 @@ try {
 } catch (err) {
   console.warn('WebGL unavailable, using the record list instead', err);
   failed = true;
+  making.then(late => late.dispose(), () => {}); // still loading: not wanted any more
   body.classList.add('no-gl', 'ready', 'loaded');
   document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
 }
@@ -201,3 +211,4 @@ try {
 const first = fromHash();
 if (first !== null && first !== -2) go(first, false);
 pump(); // anything asked for while the scene was loading
+if (location.hash === '#contacto') $('#contact-menu').showPopover(); // "Let's talk" on the project pages

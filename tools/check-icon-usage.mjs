@@ -28,3 +28,12 @@ for(const file of files){
 }
 if(failed)process.exitCode=1;
 else console.log(`Icon usage checked: ${files.length} pages, no repeated symbols.`);
+
+// Both languages of a page must load the same styles: a shared English route once painted over the home's paper.
+const styles=html=>[...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(match=>match[1]).sort().join();
+const english=files.filter(file=>relative('dist',file).startsWith('en/'));
+for(const file of english){
+  const spanish=join('dist',relative('dist/en',file));
+  if(styles(await readFile(file,'utf8'))!==styles(await readFile(spanish,'utf8'))){process.exitCode=1;console.error(`${file} and ${spanish} load different stylesheets.`);}
+}
+if(!english.length){process.exitCode=1;console.error('No English pages were generated.');}

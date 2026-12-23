@@ -37,9 +37,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tag.on { opacity: 1; }
 
 /* shelf = the accessible list of records; also the whole UI when WebGL is missing */
-.shelf { position: fixed; z-index: 10; right: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; max-width: calc(100vw - 2rem); }
+.shelf { pointer-events: none; position: fixed; z-index: 10; left: calc(clamp(1rem, 3vw, 2.5rem) + var(--cta) + .75rem); /* clear of the contact ring */ right: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; max-width: calc(100vw - 2rem); }
 .shelf ul { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem .5rem; margin: 0; padding: 0; list-style: none; }
-.shelf button { min-height: 44px; padding: 0 .75rem; border: 1px solid transparent; background: transparent; font-size: 13px; }
+.shelf button { pointer-events: auto; min-height: 44px; padding: 0 .75rem; border: 1px solid transparent; background: transparent; font-size: 13px; }
 .shelf button .mono { color: var(--mute); margin-right: .35em; }
 .shelf button:hover, .shelf button[aria-pressed='true'] { border-color: var(--ink); }
 .shelf button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
@@ -48,6 +48,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .no-gl .shelf ul { flex-direction: column; align-items: flex-start; }
 .no-gl .shelf button { font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 700; }
 .no-gl .home-hint { display: none; }
+.no-gl[data-state='case'] .shelf { display: none; } /* the list would sit on the text; the back button returns to it */
 
 .back { position: fixed; z-index: 11; left: clamp(1rem, 3vw, 2.5rem); top: 1.1rem; min-height: 44px; padding: 0 1rem; background: var(--ink); color: var(--paper); border: 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
 .back:hover { background: var(--red); }
@@ -72,6 +73,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .chapter-text { max-width: 34rem; }
 .piece { margin: 0 0 2.5rem; }
 .piece img, .piece video { display: block; width: 100%; aspect-ratio: var(--ratio); object-fit: cover; background: #dcd7cb; }
+.piece video { cursor: pointer; }
 .piece figcaption { margin-top: .5rem; font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
 .end { margin-top: 6rem; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
 

@@ -71,10 +71,14 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   host.append(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const room = () => {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const texture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    return texture;
+  };
+  scene.environment = room();
   scene.environmentIntensity = 0.85;
-  pmrem.dispose();
 
   // One warm lamp up and to the left; the page's paper brightens on the same side (stage.css).
   const key = new THREE.DirectionalLight(0xfff4e8, 2.3);
@@ -263,6 +267,13 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   io.observe(host);
   addEventListener('resize', aim); // the browser bar moves the bottom of the page, not the canvas
   resize();
+  // Phones drop the GPU context of a page left in the background. three.js uploads its images again by itself, but not what was drawn on the GPU.
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    scene.environment?.dispose();
+    scene.environment = vinyl.envMap = room();
+    paper.redraw();
+    invalidate();
+  });
 
   function draw() {
     platter.rotation.y = -(spin + nudge);
@@ -291,6 +302,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   await renderer.compileAsync(scene, camera); // hidden records too, so the first pick does not stall on shaders
   compiled = true;
   gsap.ticker.add(tick);
+  chassis.ready.then(redraw);
   // Every tween calls invalidate on update; this list is only for killing them on dispose.
   const tweened: object[] = [...sleeves.flatMap(s => [s.position, s.rotation]), ...records.flatMap(r => [r.position, r.rotation]),
     motor, record0.position, record0.rotation, arm.rotation];
@@ -557,7 +569,7 @@ function createChassisFinish(mesh: THREE.Mesh, legends: THREE.Mesh[], renderer: 
         t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
         renderer.initTexture(t);
         return t;
-      }) : Promise.resolve(black));
+      }).catch(err => { cache.delete(i); throw err; }) : Promise.resolve(black));
     }
     return cache.get(i)!;
   };
@@ -632,15 +644,20 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.007), mix(uDarkFrom, uDarkTo, pr
   legend.customProgramCacheKey = () => 'chassis-legend';
   legends.forEach(l => { l.material = legend; });
 
-  const saved = Number(localStorage.getItem(FINISH_KEY));
+  let saved = 0;
+  try { saved = Number(localStorage.getItem(FINISH_KEY)); } catch { /* storage blocked: the factory black */ }
   let current = Number.isInteger(saved) && saved > 0 && saved < FINISHES.length ? saved : 0;
   let running: Promise<number> | null = null;
   const dark = (i: number) => Number(!!FINISHES[i].dark);
-  uniforms.uDarkFrom.value = uniforms.uDarkTo.value = dark(current);
-  texture(current).then(t => { uniforms.uFrom.value = uniforms.uTo.value = t; });
+  const ready = texture(current).then(t => {
+    uniforms.uFrom.value = uniforms.uTo.value = t;
+    uniforms.uDarkFrom.value = uniforms.uDarkTo.value = dark(current);
+  }).catch(() => { current = 0; }); // the saved finish did not load: stay on the factory black
 
   return {
     mesh,
+    /** The finish kept from the last visit is on the chassis; it needs one redraw. */
+    ready,
     next(at: THREE.Vector3, duration: number, invalidate: () => void) {
       if (running) return running;
       running = (async () => {
@@ -656,17 +673,16 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.007), mix(uDarkFrom, uDarkTo, pr
         await gsap.to(uniforms.uProgress, { value: 1, duration, ease: 'power2.out', onUpdate: invalidate });
         invalidate();
         current = nextIndex;
-        localStorage.setItem(FINISH_KEY, String(current));
-        running = null;
+        try { localStorage.setItem(FINISH_KEY, String(current)); } catch { /* storage blocked: not remembered */ }
         return current;
-      })();
+      })().catch(() => current).finally(() => { running = null; }); // artwork that failed to load: the next click tries again
       return running;
     },
     dispose() {
       material.dispose();
       legend.dispose();
       black.dispose();
-      cache.forEach(p => p.then(t => t.dispose()));
+      cache.forEach(p => p.then(t => t.dispose(), () => {}));
     },
   };
 }

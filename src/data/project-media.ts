@@ -108,7 +108,7 @@ export const projectMedia: Partial<Record<string, Chapter[]>> = {
       "pieces": [
         {
           "kind": "image",
-          "src": "/media/recap/li-onna-evento-sake-crm-lionna-crm-evento-sake-oct16-01.png",
+          "src": "/media/recap/li-onna-evento-sake-crm-lionna-crm-evento-sake-oct16-01.webp",
           "label": "Invitación a la cata"
         },
         {
@@ -149,7 +149,7 @@ export const projectMedia: Partial<Record<string, Chapter[]>> = {
         },
         {
           "kind": "image",
-          "src": "/media/recap/li-onna-f1-week-artes-li-onna-st-f1-06.png",
+          "src": "/media/recap/li-onna-f1-week-artes-li-onna-st-f1-06.webp",
           "label": "Race Weekend · Story"
         },
         {
@@ -186,7 +186,7 @@ export const projectMedia: Partial<Record<string, Chapter[]>> = {
         },
         {
           "kind": "image",
-          "src": "/media/recap/one-more-artes-om-st-halloween-15oct.png",
+          "src": "/media/recap/one-more-artes-om-st-halloween-15oct.webp",
           "label": "Halloween · Story"
         },
         {
@@ -217,17 +217,17 @@ export const projectMedia: Partial<Record<string, Chapter[]>> = {
       "pieces": [
         {
           "kind": "image",
-          "src": "/media/recap/sdd-f1-week-artes-sdd-st-f1-01.png",
+          "src": "/media/recap/sdd-f1-week-artes-sdd-st-f1-01.webp",
           "label": "F1 Week · Story 1"
         },
         {
           "kind": "image",
-          "src": "/media/recap/sdd-f1-week-artes-sdd-st-f1-02.png",
+          "src": "/media/recap/sdd-f1-week-artes-sdd-st-f1-02.webp",
           "label": "F1 Week · Story 2"
         },
         {
           "kind": "image",
-          "src": "/media/recap/sdd-f1-week-artes-sdd-st-f1-03.png",
+          "src": "/media/recap/sdd-f1-week-artes-sdd-st-f1-03.webp",
           "label": "F1 Week · Story 3"
         }
       ]

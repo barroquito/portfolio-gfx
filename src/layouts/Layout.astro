@@ -34,7 +34,7 @@ const homeLabel = t('Jorge Pindado, inicio', 'Jorge Pindado, home');
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    {!notFound && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
     {!notFound && (['es', 'en'] as const).map(locale => (
       <link rel="alternate" hreflang={locale} href={new URL(localizedPath(locale, spanishPath), Astro.site)} />
     ))}

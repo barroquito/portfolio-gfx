@@ -130,6 +130,24 @@ const mediaLabels: Partial<Record<string, string>> = {
   'Horario · Motion': 'Opening hours · Motion',
 };
 
+// Context and scope lines, shared by several projects. Words that read the same in English are left out.
+const terms: Partial<Record<string, string>> = {
+  'Mandala Group · Restaurante': 'Mandala Group · Restaurant',
+  'Mandala Group · Bar y discoteca': 'Mandala Group · Bar and nightclub',
+  'Mandala Group · Club en Marbella': 'Mandala Group · Club in Marbella',
+  'Proyecto de fin de grado · UDIT': 'Final degree project · UDIT',
+  'Dirección de arte': 'Art direction',
+  'Redes sociales': 'Social media',
+  'Eventos': 'Events',
+  'Impresos': 'Print',
+  'Brandbook': 'Brand book',
+  'Diseño gráfico': 'Graphic design',
+  'Concepto': 'Concept',
+  'Identidad visual': 'Visual identity',
+  'Aplicaciones de marca': 'Brand applications',
+  'Piezas animadas': 'Motion',
+};
+
 export function localizeProject(project: Project, language: Language): Project {
   if (language === 'es') return project;
   const gallery = project.gallery.map(piece => {
@@ -138,7 +156,8 @@ export function localizeProject(project: Project, language: Language): Project {
     const [alt, caption] = translation;
     return { ...piece, alt, caption };
   });
-  return { ...project, ...copy[project.slug], gallery };
+  const term = (text: string) => terms[text] ?? text;
+  return { ...project, ...copy[project.slug], context: term(project.context), scope: project.scope.map(term), gallery };
 }
 
 export function localizeMediaLabel(label: string, language: Language) {

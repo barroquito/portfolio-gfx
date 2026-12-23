@@ -40,7 +40,7 @@ El script `tools/build-turntable.py` documenta y permite regenerar el modelo ori
 
 ## Añadir un caso
 
-Añadir un objeto en `src/data/projects.ts`, incluyendo `record.color`, `record.ink` y `record.label`. La portada del carrusel y la página `/proyectos/[slug]/` se generan desde esos datos. Guardar las imágenes optimizadas en `public/images/`. `RecordSleeve.astro` define las carátulas HTML y `record-scene.ts` carga el tocadiscos y genera las texturas de las fundas 3D. `record-room.ts` controla la colección, los diálogos y la transición a cada proyecto. `BentoGallery.astro` muestra la galería de cada caso. Las galerías provisionales reutilizan la portada y muestran encuadres estáticos.
+Añadir un objeto en `src/data/projects.ts`, incluyendo `record.color`, `record.ink` y `record.label`. La portada del carrusel y la página `/proyectos/[slug]/` se generan desde esos datos. Guardar las imágenes optimizadas en `public/images/`. `RecordSleeve.astro` define las carátulas HTML y `record-scene.ts` carga el tocadiscos y genera las texturas de las fundas 3D. `record-room.ts` controla la colección, los diálogos y la transición a cada proyecto. `ProjectMedia.astro` muestra las piezas de cada caso.
 
 ## Contenido y procedencia
 
@@ -83,13 +83,9 @@ La compilación ejecuta `tools/check-icon-usage.mjs` sobre todas las páginas ge
 
 La web utiliza Inter Variable alojada con los assets del sitio; también los rótulos generados en canvas. Se retiran las instrucciones duplicadas de portada y colección y las leyendas que rodeaban la firma. La composición de portada pasa a título/firma, objetos y acción principal. El título conserva sus colores, aumenta a peso 800 y usa tracking −0.075em. El plus de escritorio baja a 160 px; en móvil conserva 48 px y su zona de pulsación. Se mantienen los avisos de procedencia de cada proyecto y la regla de iconos únicos.
 
-## Navegación entre casos y galería animada
+## Navegación entre casos
 
-`ProjectNavigator.astro` muestra los cinco discos en un acordeón nativo al final de cada ficha. Con JavaScript, seleccionar otro caso pasa por `/?play=slug`, espera la entrada del expositor y coloca su vinilo antes de abrirlo. La petición se consume una sola vez y la navegación temporal se sustituye para que Atrás vuelva al caso anterior. Sin JavaScript, los enlaces abren directamente cada ficha. Los límites de carga y navegación y la alternativa estática siguen disponibles; movimiento reducido evita la secuencia larga.
-
-`BentoGallery.astro` y `project-gallery.ts` preparan ocho encuadres con dos caras por celda. BULK usa sus cinco imágenes originales, con detalles y distintos recortes; no son ocho piezas originales distintas. One More, Li-Onna y F1 Week usan sus portadas editoriales como placeholders en las ocho celdas hasta incorporar imágenes originales en `projects.ts`. Las fuentes se reutilizan desde la caché, sin añadir imágenes pesadas.
-
-`bento-gallery.ts` coordina giros de cubo de 0,9–1,2 segundos con esperas irregulares de 6–15 segundos y un máximo de dos giros simultáneos. Solo se animan las celdas visibles; se detienen al ocultar la pestaña, abrir el menú o visor y al activar movimiento reducido. Hover, foco y el botón de pausa asientan suavemente la imagen; el visor abre siempre la cara visible. Se limpian los temporizadores y animaciones al abandonar la página. `case-interactions.css` contiene las composiciones de escritorio y móvil, sin cambiar los materiales del tocadiscos.
+`ProjectNavigator.astro` muestra los proyectos en un acordeón nativo al final de cada ficha; cada enlace abre directamente la ficha elegida.
 
 Validación de esta edición: build de las seis rutas y regla de iconos únicos correctos; Chrome a 1920 px, 1366 × 900, 390 × 844 y 360 × 800 sin desbordamiento horizontal; ocho dimensiones distintas de celda. Giros y pausa, visor de la cara visible, acordeón, cambio a One More a través del expositor y Atrás a BULK comprobados en la compilación local. La escena WebGL cargó correctamente en este Chrome. Los tamaños móviles son simulaciones de viewport, no pruebas en teléfonos físicos.
 

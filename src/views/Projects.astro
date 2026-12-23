@@ -13,7 +13,7 @@ const t = localize(language);
     <a class="back-link" href={localizedPath(language) + '#proyectos'}>{t('Volver al expositor', 'Back to the record display')}</a>
     <h1>{t('Proyectos', 'Projects')}</h1>
     <ul>
-      {projectIndex.map(original => localizeProject(original, language)).map(project => <li><a href={projectPath(language, project.slug)} data-replay-project={project.slug}>
+      {projectIndex.map(original => localizeProject(original, language)).map(project => <li><a href={projectPath(language, project.slug)}>
         <span><strong>{project.title}</strong><small>{project.subtitle}</small></span>
         <span aria-hidden="true">↗</span>
       </a></li>)}

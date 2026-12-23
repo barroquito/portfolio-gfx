@@ -24,7 +24,7 @@ const t = localize(language);
               <span class="project-navigator__title">{project.title}</span>
               <span class="sr-only">{t('Proyecto actual', 'Current project')}</span>
             </span>
-          : <a class="project-navigator__link" href={projectPath(language, project.slug)} data-replay-project={project.slug}>
+          : <a class="project-navigator__link" href={projectPath(language, project.slug)}>
               <span class="project-navigator__number">{project.number}</span>
               <span class="project-navigator__title">{project.title}</span>
             </a>}
