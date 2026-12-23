@@ -62,14 +62,19 @@ document.querySelectorAll<HTMLElement>('[data-project-reel]').forEach(reel => {
     const offset = pieces[index].getBoundingClientRect().left - track.getBoundingClientRect().left - parseFloat(getComputedStyle(track).paddingLeft);
     track.scrollTo({ left: track.scrollLeft + offset, behavior: reduced.matches ? 'instant' : 'smooth' });
   }
-  previous.addEventListener('click', () => go(selected - 1));
+  // Back = the nearest piece that starts left of the view: at the far end several fit at once, and "selected - 1" would not move.
+  function goBack() {
+    const left = track.getBoundingClientRect().left + parseFloat(getComputedStyle(track).paddingLeft);
+    go(pieces.filter(piece => piece.getBoundingClientRect().left < left - 2).length - 1);
+  }
+  previous.addEventListener('click', goBack);
   next.addEventListener('click', () => go(selected + 1));
   track.addEventListener('scroll', () => { if (!frame) frame = requestAnimationFrame(update); }, { passive: true });
   track.addEventListener('keydown', event => {
     if ((event.target as HTMLElement).closest('video')) return;
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    go(selected + (event.key === 'ArrowRight' ? 1 : -1));
+    if (event.key === 'ArrowRight') go(selected + 1); else goBack();
     track.focus({ preventScroll: true });
   });
   // A mouse wheel traverses the horizontal sequence. At either end, page scrolling resumes.

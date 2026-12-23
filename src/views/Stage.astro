@@ -98,7 +98,7 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
                       <figure class="piece reveal" style={`--ratio:${p.ratio}`}>
                         <div class="frame">
                           {p.kind === 'video'
-                            ? <video muted loop playsinline preload="none" poster={p.poster} aria-label={p.alt}><source src={p.src} type="video/mp4" /></video>
+                            ? <video muted loop playsinline preload="none" poster={p.poster} tabindex="0" role="button" aria-label={t('Reproducir o pausar: ', 'Play or pause: ') + p.alt}><source src={p.src} type="video/mp4" /></video>
                             : <img src={p.src} alt={p.alt} loading="lazy" decoding="async" />}
                         </div>
                         <figcaption>{p.caption}</figcaption>
