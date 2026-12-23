@@ -60,7 +60,9 @@ export const FINISHES: { name: string; texture: string | null; dark?: boolean }[
 ];
 const FINISH_KEY = 'jp-chassis-finish';
 
-export async function createTurntableScene(host: HTMLElement): Promise<TurntableScene> {
+/** `onProgress`: how much of what the page needs has arrived, 0..1. */
+export async function createTurntableScene(host: HTMLElement, onProgress: (part: number) => void = () => {}): Promise<TurntableScene> {
+  onProgress(0.2); // this code is in
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -103,7 +105,8 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
   // Cover art loads beside the model, at full quality: the GLB's ETC1S copy smears type and fine lines.
   const covers = CODES.map(code => new THREE.TextureLoader().loadAsync(`/images/sleeves/${code}.webp`).catch(() => null)); // a failed cover keeps the GLB one
   const ktx2 = new KTX2Loader().setTranscoderPath('/vendor/basis/').detectSupport(renderer);
-  const gltf = await new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL);
+  const gltf = await new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL,
+    e => onProgress(0.2 + 0.5 * Math.min(1, e.loaded / (e.total || 2.2e6)))); // no total when the server compresses it
   ktx2.dispose();
   const root = gltf.scene;
   scene.add(root);
@@ -165,6 +168,7 @@ export async function createTurntableScene(host: HTMLElement): Promise<Turntable
     return g;
   }));
 
+  onProgress(0.8);
   const sleeves = CODES.map(code => need(`SLEEVE_${code}`));
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   await Promise.all(sleeves.map(async (s, i) => {

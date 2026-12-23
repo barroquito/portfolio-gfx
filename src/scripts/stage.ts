@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createTurntableScene, NEEDLE, type PageMotion, type TurntableScene } from './turntable-scene';
 import { lenis } from './smooth-scroll';
 import { inkReveal } from './ink-reveal';
+import { finish, progress } from './loader';
 import { openContact } from './contact';
 import { groove } from './groove';
 
@@ -159,11 +160,11 @@ document.querySelectorAll('video').forEach(v => {
   v.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggle(); } });
 });
 
-const making = createTurntableScene(stage);
+const making = createTurntableScene(stage, progress);
 try {
-  const minLoad = new Promise(r => setTimeout(r, reduced ? 0 : 1400)); // let the mark finish inking
   const stalled = new Promise<never>((_, reject) => setTimeout(reject, 25000, new Error('the 3D scene took too long')));
-  const [made] = await Promise.race([Promise.all([making, minLoad]), stalled]);
+  const made = await Promise.race([making, stalled]);
+  await finish();
   scene = made;
   const sc = scene;
   body.classList.add('loaded', 'ready');
@@ -201,6 +202,7 @@ try {
   console.warn('WebGL unavailable, using the record list instead', err);
   failed = true;
   making.then(late => late.dispose(), () => {}); // still loading: not wanted any more
+  await finish();
   body.classList.add('no-gl', 'ready', 'loaded');
   document.querySelectorAll('[inert]').forEach(el => el.removeAttribute('inert'));
 }
