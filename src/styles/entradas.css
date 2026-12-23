@@ -11,17 +11,21 @@ body:not([data-entradas='actual']) .piece.reveal:not(.in) figcaption { opacity: 
 .rearm * { transition: none !important; }
 body[data-entradas='giro'] .piece.reveal :is(img, video) { transform: translateX(var(--mx, 0%)) rotate(var(--mr, 0deg)); }
 
-/* A: the text is pulled too, one block from the left, the next from the right */
-[data-entradas='imprenta'] .reveal:not(.piece) { opacity: 1; transform: none; clip-path: inset(-10% 105% -10% -5%); transition: clip-path .9s cubic-bezier(.65,0,.2,1), text-shadow .9s cubic-bezier(.2,.7,.2,1) .35s; }
-[data-entradas='imprenta'] .copy.reveal:nth-of-type(even) { clip-path: inset(-10% -5% -10% 105%); }
-[data-entradas='imprenta'] .reveal.in:not(.piece) { clip-path: inset(-10% -5% -10% -5%); }
+/* the title's red plate barely slips */
+body:not([data-entradas='actual']) .chapter-title.reveal:not(.in) { text-shadow: .025em 0 var(--red-x); }
+
+/* A: a soft pull, one block from the left, the next from the right */
+[data-entradas='imprenta'] .reveal:not(.piece) { opacity: 1; transform: none; mask: linear-gradient(100deg, #000 33%, transparent 66%) 100% 0 / 320% 100% no-repeat; transition: mask-position 1.5s cubic-bezier(.3,.1,.3,1), text-shadow 1.4s; }
+[data-entradas='imprenta'] .copy.reveal:nth-of-type(even) { mask-image: linear-gradient(-100deg, #000 33%, transparent 66%); mask-position: 0 0; }
+[data-entradas='imprenta'] .reveal.in:not(.piece) { mask-position: 0 0; }
+[data-entradas='imprenta'] .copy.reveal.in:nth-of-type(even) { mask-position: 100% 0; }
 
 /* B: the text soaks in from its first letters */
-[data-entradas='tinta'] .reveal:not(.piece) { opacity: 1; transform: none; mask: radial-gradient(ellipse at center, #000 45%, transparent 70%) no-repeat 0% 0% / 0% 0%; transition: mask-size 1.3s cubic-bezier(.3,.1,.3,1), mask-position 1.3s cubic-bezier(.3,.1,.3,1), text-shadow .9s; }
-[data-entradas='tinta'] .reveal.in:not(.piece) { mask-size: 420% 420%; mask-position: 50% 50%; }
+[data-entradas='tinta'] .reveal:not(.piece) { opacity: 0; transform: none; mask: radial-gradient(ellipse at center, #000 20%, transparent 70%) no-repeat 0% 0% / 120% 120%; transition: opacity 1.2s ease, mask-size 1.9s cubic-bezier(.3,.1,.3,1), mask-position 1.9s cubic-bezier(.3,.1,.3,1), text-shadow 1.4s; }
+[data-entradas='tinta'] .reveal.in:not(.piece) { opacity: 1; mask-size: 800% 800%; mask-position: 50% 50%; }
 
 /* C: the text swings in round the same centre as the pieces */
-[data-entradas='giro'] .reveal:not(.piece) { transform-origin: 165% 50%; transform: rotate(-7deg); transition: opacity .7s, transform 1.1s cubic-bezier(.2,.7,.2,1), text-shadow .9s; }
+[data-entradas='giro'] .reveal:not(.piece) { transform-origin: 165% 50%; transform: rotate(-1.2deg); transition: opacity 1.1s, transform 1.5s cubic-bezier(.2,.7,.2,1), text-shadow 1.4s; }
 [data-entradas='giro'] .reveal.in:not(.piece) { transform: none; }
 
 .probador { position: fixed; z-index: 102; top: 1.1rem; right: calc(clamp(1rem, 3vw, 2.5rem) + 56px); display: flex; gap: 2px; padding: 4px; background: var(--ink); color: var(--paper); font-size: 13px; }

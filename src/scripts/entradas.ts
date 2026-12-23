@@ -8,7 +8,6 @@ type Paint = (ctx: CanvasRenderingContext2D, src: CanvasImageSource, w: number, 
 const RED = '#e0391f';
 const clamp = gsap.utils.clamp(0, 1);
 const smooth = (x: number) => { const v = clamp(x); return v * v * (3 - 2 * v); };
-const pull = gsap.parseEase('power2.inOut');
 const settle = gsap.parseEase('power3.out');
 
 // Smooth noise read from a table: a field of 80,000 points has to be ready within a frame.
@@ -23,31 +22,9 @@ const noise = (seed: number) => {
   return (x: number, y: number) => 0.55 * v(x, y) + 0.3 * v(x * 2.1 + 7, y * 2.1) + 0.15 * v(x * 4.3, y * 4.3 + 3); // 0..1
 };
 
-/* ---- A · Imprenta ---- */
+/* ---- A · Imprenta ---- (its squeegee pull is the `pull` field below) */
 
-// The squeegee drags red ink across and leaves the picture behind it. The edge leans and wavers like a hand pull.
-const squeegee = (seed: number): Paint => {
-  const n = noise(seed), flip = seed % 2;
-  return (ctx, src, w, h, t) => {
-    const edge = (p: number) => {
-      ctx.beginPath(); ctx.moveTo(-w, 0);
-      for (let i = 0; i <= 40; i++) {
-        const y = i / 40;
-        ctx.lineTo(p * w * 1.5 - w * 0.25 + (y - 0.5) * w * 0.2 + (n(y * 3, 1) - 0.5) * w * 0.08, y * h);
-      }
-      ctx.lineTo(-w, h); ctx.closePath();
-    };
-    ctx.save();
-    if (flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-    edge(pull(clamp(t * 1.07))); ctx.fillStyle = RED; ctx.fill();
-    edge(pull(clamp(t * 1.07 - 0.07))); ctx.clip();
-    if (flip) { ctx.translate(w, 0); ctx.scale(-1, 1); }
-    ctx.drawImage(src, 0, 0, w, h);
-    ctx.restore();
-  };
-};
-
-// Two plates, red then black, come in from opposite ends out of register, and slide into place as the colour arrives.
+// The picture comes up whole and faint, its red and black plates a hair out of register, and they settle as the colour fills in.
 const plates = (seed: number): Paint => {
   let red: HTMLCanvasElement, black: HTMLCanvasElement;
   const side = seed % 2 ? 1 : -1;
@@ -60,37 +37,30 @@ const plates = (seed: number): Paint => {
   };
   return (ctx, src, w, h, t) => {
     red ??= plate(src, w, h, RED); black ??= plate(src, w, h);
-    const off = (1 - settle(clamp((t - 0.35) / 0.6))) * w * 0.045 * side;
-    const pass = (c: CanvasImageSource, p: number, dx: number, fromTop: boolean) => {
-      const y = pull(clamp(p)) * h;
-      ctx.save(); ctx.beginPath(); ctx.rect(0, fromTop ? 0 : h - y, w, y); ctx.clip(); ctx.drawImage(c, dx, dx * 0.4, w, h); ctx.restore();
-    };
-    pass(red, t / 0.42, off, true);
-    ctx.globalCompositeOperation = 'multiply';
-    pass(black, (t - 0.22) / 0.42, -off, false);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = smooth((t - 0.5) / 0.45); ctx.drawImage(src, 0, 0, w, h); ctx.globalAlpha = 1;
+    const off = (1 - settle(t)) * w * 0.014 * side;
+    ctx.globalAlpha = smooth(t / 0.5) * 0.45; ctx.drawImage(red, off, off * 0.4, w, h);
+    ctx.globalAlpha = smooth((t - 0.1) / 0.5) * 0.5; ctx.drawImage(black, -off, -off * 0.4, w, h);
+    ctx.globalAlpha = smooth((t - 0.2) / 0.8); ctx.drawImage(src, 0, 0, w, h);
+    ctx.globalAlpha = 1;
   };
 };
 
-// Halftone: dots swell until they touch. Red dots run a little ahead.
+// A fine halftone, half inked, swells across the sheet while the full picture comes up through it.
 const halftone = (seed: number): Paint => (ctx, src, w, h, t) => {
-  const cell = Math.max(w, h) / 30, a = 0.38, reach = Math.hypot(w, h) / 2, sweep = (seed * 2.4) % 6.28;
-  const dots = (p: number) => {
-    ctx.beginPath();
-    for (let i = -Math.ceil(reach / cell); i <= reach / cell; i++) for (let j = -Math.ceil(reach / cell); j <= reach / cell; j++) {
-      const x = w / 2 + (i * Math.cos(a) - j * Math.sin(a)) * cell, y = h / 2 + (i * Math.sin(a) + j * Math.cos(a)) * cell;
-      if (x < -cell || y < -cell || x > w + cell || y > h + cell) continue;
-      const far = (((x - w / 2) * Math.cos(sweep) + (y - h / 2) * Math.sin(sweep)) / reach + 1) / 2;
-      const r = clamp((p * 1.7 - far) / 0.7) * cell * 0.74;
-      if (r > 0.3) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); }
-    }
-    ctx.fill();
-  };
-  ctx.fillStyle = RED; dots(clamp(t * 1.12 - 0.12));
+  const cell = Math.max(w, h) / 46, a = 0.38, reach = Math.hypot(w, h) / 2, sweep = (seed * 2.4) % 6.28, p = gsap.parseEase('sine.out')(t);
+  ctx.fillStyle = 'rgb(0 0 0 / .5)';
+  ctx.beginPath();
+  for (let i = -Math.ceil(reach / cell); i <= reach / cell; i++) for (let j = -Math.ceil(reach / cell); j <= reach / cell; j++) {
+    const x = w / 2 + (i * Math.cos(a) - j * Math.sin(a)) * cell, y = h / 2 + (i * Math.sin(a) + j * Math.cos(a)) * cell;
+    if (x < -cell || y < -cell || x > w + cell || y > h + cell) continue;
+    const far = (((x - w / 2) * Math.cos(sweep) + (y - h / 2) * Math.sin(sweep)) / reach + 1) / 2;
+    const r = clamp((p * 2.2 - far) / 1.2) * cell * 0.74;
+    if (r > 0.3) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 6.2832); }
+  }
+  ctx.fill();
   ctx.globalCompositeOperation = 'source-in'; ctx.drawImage(src, 0, 0, w, h);
-  ctx.globalCompositeOperation = 'destination-over'; dots(clamp(t * 1.12));
   ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = smooth((t - 0.15) / 0.85); ctx.drawImage(src, 0, 0, w, h); ctx.globalAlpha = 1;
 };
 
 /* ---- B · Tinta ---- */
@@ -106,15 +76,15 @@ const SOAK: Record<string, (W: number, H: number) => Field> = {
   },
   // drinks from the bottom edge, in fingers, like a sheet stood in ink
   wick: (W, H) => (x, y, n) => (H - y) / H + (n(x * 2.4, y * 1.3) - 0.5) * 0.55,
-  // one loaded brush, back and forth
-  brush: (W, H) => (x, y, n) => {
-    const at = clamp((y + (n(x * 1.5, y) - 0.5) * 0.12) / H) * 3.999, k = Math.floor(at), along = k % 2 ? 1 - x / W : x / W;
-    return (k + along) / 4 + (n(x * 1.5, y * 26) - 0.5) * 0.14;
-  },
+  // one wide pull of the squeegee, leaning a little
+  pull: W => (x, y, n) => x / W + y * 0.18 + (n(1, y * 2) - 0.5) * 0.12,
+  // a broad brush going down the sheet, a little sideways; the bristles leave streaks
+  brush: (W, H) => (x, y, n) => y / H + (x / W) * 0.4 + (n(x * 1.2, y * 16) - 0.5) * 0.35,
 };
 
 const GRID = 220; // points across the shorter side
-const ink = (kind: string, seed: number): Paint => {
+/** `wet` 0..1: how gradually the picture comes up behind the edge. `faint`: how much of it already shows before the ink arrives. */
+const ink = (kind: string, seed: number, wet: number, faint = 0): Paint => {
   let at: Float32Array, mask: HTMLCanvasElement, mctx: CanvasRenderingContext2D, img: ImageData;
   const prepare = (w: number, h: number) => {
     const s = GRID / Math.min(w, h), gw = Math.round(w * s), gh = Math.round(h * s), n = noise(seed);
@@ -123,32 +93,27 @@ const ink = (kind: string, seed: number): Paint => {
     let lo = 1e9, hi = -1e9;
     for (let i = 0; i < at.length; i++) {
       const x = (i % gw) / GRID, y = Math.floor(i / gw) / GRID;
-      const v = at[i] = field(x, y, n, r) + (n(x * 15, y * 15) - 0.5) * 0.12; // the edge frays
+      const v = at[i] = field(x, y, n, r) + (n(x * 12, y * 12) - 0.5) * 0.07; // the edge frays
       lo = Math.min(lo, v); hi = Math.max(hi, v);
     }
     for (let i = 0; i < at.length; i++) at[i] = (at[i] - lo) / (hi - lo);
     mask = Object.assign(document.createElement('canvas'), { width: gw, height: gh });
     mctx = mask.getContext('2d')!; img = mctx.createImageData(gw, gh);
-    img.data.fill(0); for (let i = 0; i < at.length; i++) { img.data[i * 4] = 224; img.data[i * 4 + 1] = 57; img.data[i * 4 + 2] = 31; }
   };
   return (ctx, src, w, h, t) => {
     if (!mask) prepare(w, h);
-    const lay = (p: number, soft: number) => {
-      const soak = p * (1 + soft);
-      for (let i = 0; i < at.length; i++) img.data[i * 4 + 3] = 255 * clamp((soak - at[i]) / soft);
-      mctx.putImageData(img, 0, 0); ctx.drawImage(mask, 0, 0, w, h);
-    };
-    const p = gsap.parseEase('sine.inOut')(t);
-    lay(clamp(p * 1.05 - 0.05), 0.03);
+    const soak = gsap.parseEase('sine.inOut')(t) * (1 + wet);
+    for (let i = 0; i < at.length; i++) img.data[i * 4 + 3] = 255 * smooth((soak - at[i]) / wet);
+    mctx.putImageData(img, 0, 0); ctx.drawImage(mask, 0, 0, w, h);
     ctx.globalCompositeOperation = 'source-in'; ctx.drawImage(src, 0, 0, w, h);
-    ctx.globalCompositeOperation = 'destination-over'; lay(clamp(p * 1.05), 0.045);
     ctx.globalCompositeOperation = 'source-over';
+    if (faint) { ctx.globalAlpha = faint * smooth(t / 0.6); ctx.drawImage(src, 0, 0, w, h); ctx.globalAlpha = 1; }
   };
 };
 
 /* ---- picking and playing ---- */
 
-const PRINT = { squeegee, plates, halftone } as const;
+const PRINT: Record<string, (seed: number) => Paint> = { squeegee: seed => ink('pull', seed, 0.7), plates, halftone };
 // The technique that suits the row; when that one was just used, the one that has gone longest without a turn.
 const picker = (list: string[], wanted: Record<string, string>) => {
   const used: string[] = [];
@@ -206,7 +171,7 @@ export function enter(article: HTMLElement, mode: string) {
       const figs = [...row.querySelectorAll<HTMLElement>('.piece')], name = pick(shape(row));
       if (mode === 'giro') return turn(row, figs, name);
       ScrollTrigger.create({ trigger: row, start: 'top 82%', once: true, onEnter: () => figs.forEach((fig, k) =>
-        play(fig, imprenta ? PRINT[name as keyof typeof PRINT](i + k) : ink(name, i * 2 + k + 1), k * 0.16, imprenta ? 1.25 : 1.7)) });
+        play(fig, imprenta ? PRINT[name](i + k) : ink(name, i * 2 + k + 1, 0.8, 0.4), k * 0.25, imprenta ? 1.6 : 2.2)) });
     });
   }, article);
   return { kill() { dead = true; [...stops].forEach(s => s()); context.revert(); } };
@@ -215,25 +180,20 @@ export function enter(article: HTMLElement, mode: string) {
 /* ---- C · Giro ---- tied to the scroll: it moves at the reader's pace and plays backwards on the way up. */
 const REST = { xPercent: 0, yPercent: 0, rotation: 0 };
 function turn(row: HTMLElement, figs: HTMLElement[], name: string) {
-  const tl = gsap.timeline({ defaults: { ease: 'sine.out', duration: 1 }, scrollTrigger: { trigger: row, start: 'top 88%', end: 'top 28%', scrub: 0.7 } });
+  const tl = gsap.timeline({ defaults: { ease: 'sine.out', duration: 1 }, scrollTrigger: { trigger: row, start: 'top 92%', end: 'top 35%', scrub: 1.2 } });
   const frames = figs.map(f => f.querySelector('.frame')!), media = figs.map(f => f.querySelector('img, video')!), captions = figs.map(f => f.querySelector('figcaption')!);
   figs.forEach(f => f.classList.add('in'));
   if (name === 'fan' && figs.length > 1) { // two sleeves leave the same pile
-    tl.fromTo(figs[0], { xPercent: 52, yPercent: 14, rotation: 9 }, REST, 0).fromTo(figs[1], { xPercent: -52, yPercent: 26, rotation: -13 }, REST, 0);
+    tl.fromTo(figs[0], { xPercent: 9, yPercent: 3, rotation: 2 }, REST, 0).fromTo(figs[1], { xPercent: -9, yPercent: 6, rotation: -2.5 }, REST, 0);
   } else if (name === 'arc') { // swings round the platter, off to the right of the column
-    tl.fromTo(figs, { rotation: -20, transformOrigin: '165% 30%' }, { ...REST, transformOrigin: '165% 30%' }, 0);
+    tl.fromTo(figs, { rotation: -4, transformOrigin: '165% 30%' }, { ...REST, transformOrigin: '165% 30%' }, 0);
   } else if (name === 'sleeve') { // slides out of its sleeve
-    tl.fromTo(frames, { xPercent: 70, rotation: 7 }, REST, 0).fromTo(media, { '--mx': '-88%', '--mr': '-10deg' }, { '--mx': '0%', '--mr': '0deg' }, 0);
-  } else { // a record that opens into the picture
-    frames.forEach((f, i) => {
-      const { clientWidth: w, clientHeight: h } = f as HTMLElement, r = Math.min(w, h) / 2; // the media turns through --mr: a GSAP transform would swallow the drift in stage.css
-      tl.fromTo(f, { clipPath: `circle(${r * 0.35}px at 50% 50%)` }, { clipPath: `circle(${r * 0.96}px at 50% 50%)`, duration: 0.55 }, 0)
-        .to(f, { clipPath: `circle(${Math.hypot(w, h) / 2 + 2}px at 50% 50%)`, duration: 0.45, ease: 'power1.in' }, 0.55)
-        .fromTo(media[i], { '--mr': '-150deg' }, { '--mr': '0deg', duration: 0.6 }, 0)
-        .set(f, { clipPath: 'none' }, 1);
-    });
+    tl.fromTo(frames, { xPercent: 7, rotation: 1 }, REST, 0).fromTo(media, { '--mx': '-14%', '--mr': '0deg' }, { '--mx': '0%', '--mr': '0deg' }, 0);
+  } else { // a record that opens into the picture; the media turns through --mr: a GSAP transform would swallow the drift in stage.css
+    tl.fromTo(frames, { clipPath: 'inset(5% 5% 5% 5% round 45%)' }, { clipPath: 'inset(0% 0% 0% 0% round 0%)' }, 0)
+      .fromTo(media, { '--mr': '-4deg' }, { '--mr': '0deg' }, 0);
   }
-  tl.fromTo(captions, { opacity: 0 }, { opacity: 0.7, duration: 0.25 }, 0.75);
+  tl.fromTo(frames, { opacity: 0 }, { opacity: 1, duration: 0.5 }, 0).fromTo(captions, { opacity: 0 }, { opacity: 0.7, duration: 0.25 }, 0.75);
 }
 
 /* ---- the switcher ---- */
