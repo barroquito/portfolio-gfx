@@ -9,6 +9,7 @@ import { openContact } from './contact';
 import { groove } from './groove';
 
 gsap.registerPlugin(ScrollTrigger);
+history.scrollRestoration = 'manual'; // Back and Forward open a record from the top too
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const body = document.body;
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
@@ -109,11 +110,17 @@ function pageMotion(goal: number): PageMotion {
     const h2 = next.querySelector('h2')!;
     const head = [next.querySelector('.code'), h2, next.querySelector('.meta')];
     out.add(() => { gsap.set(head, { clipPath: WIPE.hidden }); h2.classList.add('glitch'); });
+    enter.add(toTop, 0); // whatever was still scrolling while the records changed
     enter.to(head, { clipPath: WIPE.shown, duration: 0.5, stagger: 0.06, ease: 'power3.inOut', clearProps: 'clipPath' }, 0);
     enter.add(() => h2.classList.remove('glitch'), NEEDLE); // the needle lands: the title settles into register
     enter.add(() => mountCase(next), NEEDLE - 0.2);
   }
   return { out, in: enter };
+}
+
+function toTop() {
+  if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); else scrollTo(0, 0);
+  lastY = 0; // the jump is not a push on the platter
 }
 
 /** Shows the DOM of `target` (-2 = the collection). */
@@ -122,13 +129,11 @@ function swap(target: number) {
   triggers.forEach(t => t.kill());
   triggers = [];
   cases.forEach((c, i) => (c.hidden = i !== target + 1));
-  if (lenis) lenis.scrollTo(0, { immediate: true, force: true }); else scrollTo(0, 0);
-  lastY = 0; // the jump to the top is not a push on the platter
+  toTop();
   body.dataset.state = target === -2 ? 'home' : 'case';
   if (target === -2) return shelf[from]?.focus({ preventScroll: true }); // back to the button that opened it
   const article = cases[target + 1];
   article.querySelectorAll('.reveal.in').forEach(el => el.classList.remove('in'));
-  ScrollTrigger.refresh();
   article.focus({ preventScroll: true });
 }
 
