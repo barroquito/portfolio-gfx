@@ -1,5 +1,7 @@
 // Contact: the ring at the bottom left is the label of a record. Opening telescopes the record out of it, one disc per line
 // of text, spinning each line into place; closing spins them on and back under the label. Springs, so either way can interrupt the other.
+import { Spring, STEP } from './spring';
+
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cta = document.querySelector<HTMLButtonElement>('.contact-cta')!;
 const dialog = document.querySelector<HTMLDialogElement>('.contact')!;
@@ -9,16 +11,6 @@ const marks = dialog.querySelectorAll<SVGElement>('.contact-label svg');
 
 const CAP = 0.87; // Anton capitals, in em
 const START = -86 * Math.PI / 180; // where every line begins, just right of the top of the record
-const STEP = 1 / 120;
-
-class Spring {
-  v = 0; to: number; k = 0; c = 0;
-  constructor(public x: number, readonly unit: number) { this.to = x; }
-  pull(to: number, k: number, c: number) { this.to = to; this.k = k; this.c = c; }
-  step() { this.v += ((this.to - this.x) * this.k - this.v * this.c) * STEP; this.x += this.v * STEP; }
-  get still() { return Math.abs(this.to - this.x) < this.unit && Math.abs(this.v) < this.unit * 10; }
-  snap() { this.x = this.to; this.v = 0; }
-}
 
 // outermost first. from / to: degrees before opening and after closing; opens / closes: seconds of stagger. The last one is the run-out, no text
 const TURNS = [

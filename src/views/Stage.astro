@@ -115,9 +115,10 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
     </main>
 
     <nav class="shelf" aria-label={t('Discos', 'Records')}>
+      <svg class="surco-line" aria-hidden="true"><defs></defs></svg>
       <ul>
         {withRatios.map((c, i) => (
-          <li><button type="button" data-open={i - 1} aria-pressed="false"><span class="mono">{c.code}</span> {c.title}</button></li>
+          <li><button type="button" data-open={i - 1} aria-pressed="false"><span class="sr-only mono">{c.code}</span> <span class="surco-n">{c.title}</span></button></li>
         ))}
       </ul>
     </nav>
@@ -149,7 +150,10 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
         <svg viewBox="0 0 100 100" aria-hidden="true"><path class="contact-arrow" d="M39 39 61 61M61 39 39 61" fill="none" /></svg>
       </button>
     </dialog>
-    <button class="back" type="button" hidden>← {t('Colección', 'Collection')}</button>
+    <button class="back" type="button" aria-label={t('Volver a la colección', 'Back to the collection')} hidden>
+      <svg class="surco-run" aria-hidden="true"><path pathLength="1" stroke-dasharray="1 2" /></svg>
+      <span class="surco-word">{t('Colección', 'Collection')}</span>
+    </button>
     <div class="tag mono" aria-hidden="true"></div>
     <noscript><style>.cases{display:block!important}.case{display:block!important}.shelf,#stage,.loader,.home-hint,.contact-cta{display:none!important}body:not(.loaded) :is(.bar,.sig){visibility:visible}.reveal{opacity:1;transform:none;transition:none}.piece.reveal :is(img,video){transform:none;clip-path:none;filter:none;mix-blend-mode:normal}body{overflow:auto!important}</style></noscript>
     <script>
