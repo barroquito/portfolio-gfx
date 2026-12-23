@@ -40,7 +40,7 @@ const personal = project.slug === 'sobre-mi';
 </Layout>
 <style>
   .project-explanation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 64px); padding-block: 36px 48px; }
-  .project-explanation h2 { font-size: 1.125rem; margin-bottom: 12px; }
+  .project-explanation h2 { font: 650 1.125rem var(--body); margin-bottom: 12px; }
   .project-explanation p { font-size: 1rem; line-height: 1.65; overflow-wrap: anywhere; }
   @media(max-width:760px) { .project-explanation { grid-template-columns: 1fr; } }
   .case-heading { padding-block: 1.5rem 1rem; }
@@ -53,5 +53,5 @@ const personal = project.slug === 'sobre-mi';
     .case-heading { padding-top: 1rem; }
     .case-heading .back-link { margin-bottom: 1rem; }
   }
-  .case-personal h2 { font-size: 1.125rem; margin-bottom: .5rem; }
+  .case-personal h2 { font: 650 1.125rem var(--body); margin-bottom: .5rem; }
 </style>

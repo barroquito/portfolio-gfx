@@ -11,9 +11,8 @@ body .not-found h1,
 body .case-next>a:first-of-type,
 body .record-transition>strong,
 body .loader-copy>strong{
-  text-transform:uppercase;
   letter-spacing:var(--ui-tracking);
-  line-height:.88;
+  line-height:.95;
 }
 /* The long .case-story-intro h2 is narrative copy; preserve it like the paragraphs. */
 body h1 :is(strong,em),

@@ -2,21 +2,8 @@
 // New home: the turntable is the whole interface. Picking a record opens its case on the left, no page change.
 import sharp from 'sharp';
 import path from 'node:path';
-import '@fontsource-variable/inter';
-import '@fontsource/anton/latin-400.css';
-import '@fontsource/special-gothic-condensed-one/latin-400.css';
-import '@fontsource/special-gothic-expanded-one/latin-400.css';
 import '@fontsource-variable/special-gothic';
-import '@fontsource-variable/instrument-sans';
-import '@fontsource-variable/martian-mono';
-import '@fontsource/caprasimo/latin-400.css';
-import '@fontsource-variable/hanken-grotesk';
-import '@fontsource-variable/schibsted-grotesk';
 import '@fontsource/redaction-20/latin-400.css';
-import '@fontsource/redaction/latin-400.css';
-import '@fontsource/redaction/latin-700.css';
-import '@fontsource/courier-prime/latin-400.css';
-import '../styles/tipos.css';
 import '../styles/stage.css';
 import { stageCases } from '../data/stage-cases';
 import { localize, localizedPath, type Language } from '../data/language';
@@ -92,7 +79,7 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
         {withRatios.map((c, i) => (
           <article class="case" id={c.code} data-index={i - 1} hidden aria-labelledby={`${c.code}-h`}>
             <header class="case-head">
-              <span class="hand code" set:html={svg(`letra/${c.code}`) || `<span class="mono">${c.code}</span>`} role="img" aria-label={c.code}></span>
+              <span class="hand code" set:html={svg(`letra/${c.code}`) || `<span class="label">${c.code}</span>`} role="img" aria-label={c.code}></span>
               <h2 id={`${c.code}-h`}>{c.title}</h2>
               <p class="meta">{[c.context, ...c.scope].filter(Boolean).join(' / ')}</p>
             </header>
@@ -130,7 +117,7 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
                   <span class="next-vinyl">{next === withRatios[0] ? <span class="hand" set:html={svg('jorge-mark')} /> : <img src={`/images/labels/${next.code}.webp`} alt="" loading="lazy" />}</span>
                   <span class="next-sleeve">{next === withRatios[0] ? <span class="hand" set:html={svg('jorge-mark')} /> : <img src={`/images/sleeves/${next.code}.webp`} alt="" loading="lazy" />}</span>
                 </span>
-                <span class="next-text"><span class="mono">{t('Siguiente disco', 'Next record')}</span> <span class="next-name">{next.title}</span></span>
+                <span class="next-text"><span class="label">{t('Siguiente disco', 'Next record')}</span> <span class="next-name">{next.title}</span></span>
               </button>
             ))}
           </article>
@@ -152,7 +139,7 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
       <svg class="surco-line" aria-hidden="true"><defs></defs></svg>
       <ul>
         {withRatios.map((c, i) => (
-          <li><button type="button" data-open={i - 1} aria-pressed="false"><span class="sr-only mono">{c.code}</span> <span class="surco-n">{c.title}</span></button></li>
+          <li><button type="button" data-open={i - 1} aria-pressed="false"><span class="sr-only label">{c.code}</span> <span class="surco-n">{c.title}</span></button></li>
         ))}
       </ul>
     </nav>
@@ -188,7 +175,7 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
       <svg class="surco-run" aria-hidden="true"><path pathLength="1" stroke-dasharray="1 2" /></svg>
       <span class="surco-word">{t('Colección', 'Collection')}</span>
     </button>
-    <div class="tag mono" aria-hidden="true"></div>
+    <div class="tag label" aria-hidden="true"></div>
     <noscript><style>.cases{display:block!important}.case{display:block!important}.shelf,#stage,.loader,.home-hint,.contact-cta{display:none!important}body:not(.loaded) :is(.bar,.sig){visibility:visible}.reveal{opacity:1;mask:none}.piece.reveal:not(.in) :is(img,video,figcaption){opacity:1}.piece figcaption{opacity:.7!important}body{overflow:auto!important}</style></noscript>
     <script>
       import '../scripts/loader'; // first and on its own: it writes while the rest arrives

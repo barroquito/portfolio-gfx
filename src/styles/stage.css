@@ -1,5 +1,5 @@
-/* "Prensaje de prueba": bone paper, ink black, one vermilion, grotesque + mono, one hand-made gesture per screen. */
-:root { --display: Anton, 'Inter Variable', sans-serif; --text: 'Inter Variable', system-ui, sans-serif; --cap: .87; --paper: #ece8df; --ink: #141312; --red: #e0391f; --mute: #8c877e; --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; --p: 0;
+/* "Prensaje de prueba": bone paper, ink black, one vermilion, a worn roman for titles + a gothic for the rest, one hand-made gesture per screen. */
+:root { --paper: #ece8df; --ink: #141312; --red: #e0391f; --mute: #8c877e; --display: 'Redaction 20', Georgia, serif; --text: 'Special Gothic Variable', system-ui, sans-serif; --p: 0;
   --ink-x: #fffbf1;
   /* the sheet everything sits on: paper grain, lit from the upper left like the deck (key light in turntable-scene.ts). Always on a full-viewport box, so its copies line up */
   --sheet: radial-gradient(90% 90% at 20% 0%, rgb(255 252 245 / .5), transparent 75%), radial-gradient(130% 130% at 20% 0%, transparent 40%, rgb(84 60 36 / .14)), url(/images/paper-wear.webp) 0 0 / 1480px, url(/images/paper.webp) 0 0 / 640px, var(--paper); }
@@ -11,7 +11,7 @@ body[data-state='home'] { overflow: hidden; height: 100svh; }
 a { color: inherit; }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
-.mono { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+.label { font: 14px var(--text); }
 .skip { position: fixed; left: 1rem; top: -4rem; z-index: 50; padding: .6rem 1rem; background: var(--ink); color: var(--paper); }
 .skip:focus { top: 1rem; }
 
@@ -30,7 +30,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sig { grid-column: 2; width: clamp(64px, 6vw, 92px); aspect-ratio: 795 / 493; color: var(--ink); }
 .sig { display: block; }
 .sig .hand { width: 100%; aspect-ratio: 795 / 493; }
-.lang { grid-column: 3; justify-self: end; min-width: 44px; min-height: 44px; display: grid; place-items: center; font: 12px var(--mono); text-decoration: none; border: 1px solid var(--ink); border-radius: 50%; }
+.lang { grid-column: 3; justify-self: end; min-width: 44px; min-height: 44px; display: grid; place-items: center; font: 13px var(--text); text-decoration: none; border: 1px solid var(--ink); border-radius: 50%; }
 .lang:hover { background: var(--ink); color: var(--paper); }
 
 .tag { position: fixed; left: 0; top: 0; z-index: 12; padding: .35rem .6rem; background: var(--ink); color: var(--paper); pointer-events: none; opacity: 0; transition: opacity .15s; white-space: nowrap; }
@@ -43,7 +43,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* the names ride one groove (groove.ts draws it behind them) */
 body:not(.no-gl) .shelf ul { gap: 0; flex-wrap: nowrap; }
 body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-items: flex-start; height: 52px; padding: 9px .75rem 0; }
-.surco-n, .surco-word { font: var(--dw, 400) 19px/1.2 var(--display); letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
+.surco-n, .surco-word { font: 600 17px/23px var(--text); white-space: nowrap; }
 .surco-n { transition: opacity .6s ease; }
 .surco-dim .surco-n { opacity: .65; }
 .surco-dim button:is([aria-pressed='true'], :hover, :focus-visible) .surco-n { opacity: 1; }
@@ -52,8 +52,8 @@ body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-i
 .no-gl .shelf { inset: 30% 1rem auto 1rem; }
 .no-gl .shelf ul { flex-direction: column; align-items: flex-start; }
 .no-gl .shelf button { overflow: hidden; padding: 0 .75rem; border: 1px solid transparent; font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 700; transition: color .2s, background .2s, border-color .2s; }
-.no-gl .shelf .mono { position: static; display: inline; width: auto; height: auto; overflow: visible; clip-path: none; margin-right: .35em; opacity: .7; }
-.no-gl .surco-n { font: inherit; letter-spacing: normal; text-transform: none; white-space: normal; }
+.no-gl .shelf .label { position: static; display: inline; width: auto; height: auto; overflow: visible; clip-path: none; margin-right: .35em; opacity: .7; }
+.no-gl .surco-n { font: inherit; white-space: normal; }
 .no-gl .surco-line { display: none; }
 .no-gl .home-hint { display: none; }
 .no-gl[data-state='case'] .shelf { display: none; } /* the list would sit on the text; the back button returns to it */
@@ -69,22 +69,22 @@ body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-i
 .case > * { pointer-events: auto; }
 .case-head { margin-bottom: 4rem; }
 .code { width: 7.5rem; aspect-ratio: 729 / 307; color: var(--red); margin-bottom: 1rem; }
-.case h2 { margin: 0; font: var(--dw, 400) clamp(3.4rem, 7vw, 6.6rem)/.88 var(--display); letter-spacing: -.005em; text-transform: uppercase; position: relative; }
+.case h2 { margin: 0; font: 400 clamp(3.6rem, 8.2vw, 7.8rem)/.86 var(--display); letter-spacing: -.04em; position: relative; }
 /* a print fault: the red plate slips and settles back into register */
 .case h2 { text-shadow: 0 0 transparent; transition: text-shadow .45s cubic-bezier(.2,.7,.2,1); }
 .case h2.glitch { text-shadow: .07em 0 var(--red-x); transition: none; }
 .lede { margin: 1rem 0 .75rem; font-size: clamp(1.15rem, 1.8vw, 1.5rem); line-height: 1.25; letter-spacing: -.01em; }
-.meta { margin: 1.1rem 0 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.meta { margin: 1.1rem 0 0; font: 14px var(--text); color: var(--mute); }
 .copy { max-width: 34rem; margin-bottom: 3rem; }
-.copy h3, .chapter-title { margin: 0 0 .6rem; font: 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--red); }
+.copy h3, .chapter-title { margin: 0 0 .6rem; font: 650 16px var(--text); color: var(--red); }
 .copy p, .chapter-text { margin: 0 0 1rem; }
 .chapter { margin-top: 5rem; }
-.chapter-title { font-size: clamp(1.6rem, 3vw, 2.4rem); line-height: .95; letter-spacing: 0; font-family: var(--display); font-weight: var(--dw, 400); text-transform: uppercase; color: var(--ink); border-top: 2px solid var(--ink); padding-top: .8rem; }
+.chapter-title { font: 400 clamp(1.9rem, 3.2vw, 2.7rem)/.95 var(--display); letter-spacing: -.02em; color: var(--ink); border-top: 2px solid var(--ink); padding-top: .8rem; }
 .chapter-text { max-width: 34rem; }
 .piece { margin: 0 0 2.5rem; }
 .piece img, .piece video { display: block; width: 100%; aspect-ratio: var(--ratio); object-fit: cover; background: #dcd7cb; }
-.piece figcaption { margin-top: .5rem; font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
-.end { margin-top: 6rem; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.piece figcaption { margin-top: .5rem; font: 14px var(--text); color: var(--mute); }
+.end { margin-top: 6rem; font: 14px var(--text); color: var(--mute); }
 
 /* the next record, after the last piece: its sleeve, with the vinyl showing. No opacity, mask or z-index on the button: they would isolate the text from the page it blends with */
 .next { --d: min(24vw, 300px); display: block; width: 100%; margin-top: 5rem; padding: 0; border: 0; background: none; text-align: left; }
@@ -110,7 +110,7 @@ body:not(.no-gl) .shelf button { display: flex; justify-content: center; align-i
 .pull .next-text { position: sticky; top: calc(var(--rest) + var(--d) + 1.5rem); }
 .next:focus-visible { outline: none; }
 .next:focus-visible .next-text { outline: 2px solid; outline-offset: 6px; }
-.next-name { display: block; margin-top: .5rem; font: var(--dw, 400) clamp(2.4rem, 4vw, 3.6rem)/.95 var(--display); text-transform: uppercase; transition: color .3s; }
+.next-name { display: block; margin-top: .5rem; font: 400 clamp(2.6rem, 4.4vw, 4rem)/.95 var(--display); letter-spacing: -.03em; transition: color .3s; }
 .next:is(:hover, :focus-visible) .next-name { color: var(--red-x); }
 
 /* reveal: ink soaks in. Text here, from its first letters; the pictures in ink-reveal.ts, on a canvas laid over each one until it is dry */
@@ -139,12 +139,12 @@ body[data-state='case']::before { opacity: 1; transition-delay: .8s; } /* not be
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.home-hint { pointer-events: none; position: fixed; z-index: 6; left: 50%; top: 7.5rem; translate: -50% 0; margin: 0; font: 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); transition: opacity .4s; }
-.who { pointer-events: none; position: fixed; left: 0; right: 0; top: calc(1.5rem + var(--sig) * .62); /* under the signature */ margin: 0; padding-inline: 1rem; font: 12px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; text-align: center; transition: opacity .4s; }
+.home-hint { pointer-events: none; position: fixed; z-index: 6; left: 50%; top: 7.5rem; translate: -50% 0; margin: 0; font: 14px var(--text); color: var(--mute); transition: opacity .4s; }
+.who { pointer-events: none; position: fixed; left: 0; right: 0; top: calc(1.5rem + var(--sig) * .62); /* under the signature */ margin: 0; padding-inline: 1rem; font: 14px/1.5 var(--text); text-align: center; transition: opacity .4s; }
 [data-state='case'] :is(.home-hint, .who) { opacity: 0; }
 @media (min-width: 861px) { .who span::after { content: ','; } .home-hint { left: auto; right: clamp(1rem, 3vw, 2.5rem); top: auto; bottom: 5.75rem; translate: none; } } /* over the names: the sleeves come up to the signature */
 @media (min-width: 861px) and (max-width: 1439px) { .home-hint { bottom: 8rem; } }
-@media (max-width: 860px) { .who { top: 6.2rem; font-size: 11px; } .who span { display: block; } .home-hint { top: 10rem; } }
+@media (max-width: 860px) { .who { top: 6.2rem; } .who span { display: block; } .home-hint { top: 10rem; } }
 @media (max-height: 500px) and (orientation: landscape) { .who { right: auto; top: 1rem; max-width: 15rem; text-align: left; } .home-hint { display: none; } } /* a phone on its side: the sleeves fill the middle */
 
 /* loading screen (loader.ts): the signature comes up in ink, dries into the logo and flies to its place while the sheet lifts */
@@ -209,7 +209,7 @@ body:is(:not(.loaded), .signing) .sig { visibility: hidden; }
 .contact-cta { position: fixed; z-index: 101; left: clamp(1rem, 3vw, 2.5rem); bottom: 1.25rem; width: var(--cta); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-x); mix-blend-mode: difference; transition: color .3s; }
 .contact-cta svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* its own drawing, turned whole: rotating the text inside the svg repainted the page around it on every frame */
-.contact-ring { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; fill: currentColor; will-change: rotate; animation: contact-spin 14s linear infinite; }
+.contact-ring { font: 600 10.5px var(--text); letter-spacing: .08em; text-transform: uppercase; fill: currentColor; will-change: rotate; animation: contact-spin 14s linear infinite; }
 .contact-arrow { stroke: currentColor; stroke-width: 2.4; stroke-linecap: square; transform-origin: 50px 50px; transition: rotate .45s cubic-bezier(.2,.7,.2,1); }
 .contact-cta:is(:hover, :focus-visible) { color: var(--red-x); }
 :is(.contact-cta, .contact-label):is(:hover, :focus-visible) .contact-arrow { rotate: 90deg; }
@@ -220,7 +220,7 @@ body:is(:not(.loaded), .signing) .sig { visibility: hidden; }
 .contact.closing .contact-line { pointer-events: none; }
 .contact-cta, .contact-label { touch-action: manipulation; -webkit-tap-highlight-color: transparent; } /* quick taps are taps, not a zoom, and flash no square */
 .contact-vinyl, .contact-lines { position: absolute; border-radius: 50%; pointer-events: none; }
-.contact-line { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: var(--dw, 400) 1em/1 var(--display); text-transform: uppercase; text-decoration: none; pointer-events: auto; transition: color .25s; }
+.contact-line { position: absolute; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: 400 1em/1 var(--display); text-decoration: none; pointer-events: auto; transition: color .25s; }
 .contact-line span { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; white-space: pre; }
 :is(a, button).contact-line:is(:hover, :focus-visible) { color: #f0492e; } /* the red, a touch lighter: it is read on black */
 .contact-line:focus-visible { outline: 2px solid var(--paper); outline-offset: -5px; }
@@ -264,10 +264,10 @@ body:not(.loaded) .contact-cta { visibility: hidden; }
 .big-view { cursor: zoom-in; touch-action: none; user-select: none; }
 .near .big-view { cursor: grab; }
 .big-view :is(img, video) { position: absolute; max-width: none; transform-origin: 0 0; pointer-events: none; }
-.big-cap { position: absolute; inset: auto clamp(1rem, 3vw, 2.5rem) 1.5rem; margin: 0; display: flex; justify-content: center; gap: 2rem; font: 11px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; pointer-events: none; }
+.big-cap { position: absolute; inset: auto clamp(1rem, 3vw, 2.5rem) 1.5rem; margin: 0; display: flex; justify-content: center; gap: 2rem; font: 14px/1.5 var(--text); pointer-events: none; }
 .big-view [hidden] { display: none; }
 .big-view:has(video:not([hidden])) { cursor: pointer; }
-.big .big-pause { top: 1rem; left: clamp(.6rem, 2.6vw, 2rem); width: auto; font: 11px/1.5 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.big .big-pause { top: 1rem; left: clamp(.6rem, 2.6vw, 2rem); width: auto; font: 14px/1.5 var(--text); }
 .big-cap b { font-weight: 400; white-space: nowrap; }
 .big button { position: absolute; top: calc(50% - 34px); width: 44px; height: 44px; padding: 10px; border: 0; background: none; mix-blend-mode: difference; touch-action: manipulation; }
 .big button:focus-visible { outline: 2px solid; outline-offset: -4px; }

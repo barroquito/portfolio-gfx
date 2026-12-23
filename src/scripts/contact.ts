@@ -8,9 +8,7 @@ const label = $('.contact-label'), fill = $('.contact-label i'), turning = $('.c
 const marks = dialog.querySelectorAll<SVGElement>('.contact-label svg');
 const lines = [...dialog.querySelectorAll<HTMLElement>('.contact-line')]; // outermost first
 
-const css = (n: string) => getComputedStyle(document.body).getPropertyValue(n).trim();
-const set = (t: string) => (css('--case') === 'none' ? t : t.toUpperCase());
-let CAP = 0.87; // capitals, in em
+const CAP = 0.7; // Redaction capitals, in em
 const TRACKING = 0.01;
 const START = -86 * Math.PI / 180; // where every line begins, just right of the top of the record
 const STEP = 1 / 120;
@@ -33,13 +31,13 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 // it sizes its glyphs for the scale it finds, and here that starts at 0.
 const ruler = document.createElement('canvas').getContext('2d')!;
 function measure(text: string) {
-  ruler.font = `${css('--dw') || 400} 100px ${css('--display')}`;
+  ruler.font = `100px 'Redaction 20', Georgia, serif`;
   const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ruler.measureText(text);
   const ends = [...text].map((_, i, all) => ruler.measureText(all.slice(0, i + 1).join('')).width / 100 + i * TRACKING); // running widths keep the kerning
   return { ends, width: ends[ends.length - 1], baseline: (1 + (up - down) / 100) / 2 };
 }
 function setLine(el: HTMLElement, px: number, r: number) {
-  const text = set(el.ariaLabel!), { ends, baseline } = measure(text);
+  const text = el.ariaLabel!, { ends, baseline } = measure(text);
   el.style.fontSize = `${px}px`;
   el.replaceChildren(...[...text].map((letter, i) => {
     const span = document.createElement('span'), from = i ? ends[i - 1] : 0;
@@ -51,7 +49,6 @@ function setLine(el: HTMLElement, px: number, r: number) {
 }
 
 function layout() {
-  CAP = Number(css('--cap'));
   const ring = cta.getBoundingClientRect(), x = ring.left + ring.width / 2, y = ring.top + ring.height / 2;
   const phone = innerWidth < 700;
   const inner = ring.width / 2 * 1.25;
@@ -67,7 +64,7 @@ function layout() {
     place(el, R, R, outer);
     const top = outer - gap; // where the capitals reach
     const arc = (px: number) => (top - CAP * px) * (Math.asin(clamp((innerHeight - 8 - y) / top, -1, 1)) - START) * .98;
-    const { width } = measure(set(el.ariaLabel!));
+    const { width } = measure(el.ariaLabel!);
     const max = i === 0 ? R * .1 : i === 1 ? first * .92 : clamp(first * .5, phone ? 19 : 22, 44);
     let px = max;
     for (let k = 0; k < 12; k++) px = Math.min(max, (px + arc(px) / width) / 2); // a bigger letter sits on a shorter arc
@@ -182,9 +179,8 @@ dialog.addEventListener('close', () => {
   angle.x = angle.to = TURN.from; angle.v = 0;
 });
 addEventListener('resize', () => { if (dialog.open) layout(); });
-addEventListener('retype', () => layout());
 // ready before the first tap: the grooves take a moment to draw
-document.fonts.load('100px Anton').catch(() => {}).then(() => (window.requestIdleCallback ?? setTimeout)(layout));
+document.fonts.load("100px 'Redaction 20'").catch(() => {}).then(() => (window.requestIdleCallback ?? setTimeout)(layout));
 
 const copy = $<HTMLButtonElement>('button.contact-line'), asked = copy.ariaLabel;
 const say = (text: string | null) => { copy.ariaLabel = text; setLine(copy, Number(copy.dataset.px), Number(copy.dataset.r)); };
