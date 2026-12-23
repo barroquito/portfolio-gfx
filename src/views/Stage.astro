@@ -59,11 +59,12 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
     {(['es', 'en'] as const).map(l => <link rel="alternate" hreflang={l} href={new URL(localizedPath(l), site)} />)}
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png" />
     <link rel="preload" href="/models/tocadiscos-v2.glb" as="fetch" type="model/gltf-binary" crossorigin="anonymous" />
+    <link rel="preload" href="/images/loader-ink.webp" as="image" fetchpriority="high" />
     <title>{title}</title>
   </head>
   <body data-state="home" data-lang={language}>
     <a class="skip" href="#main">{t('Saltar al contenido', 'Skip to content')}</a>
-    <div class="loader" aria-hidden="true"><span class="hand" set:html={svg('jorge-mark')}></span></div>
+    <div class="loader" aria-hidden="true"><div class="hand"><Fragment set:html={svg('jorge-mark')} /><canvas></canvas></div></div>
     <div id="stage" aria-hidden="true"></div>
 
     <header class="bar">
@@ -157,7 +158,8 @@ const svg = (name: string) => (raw[`../../public/brand/${name}.svg`] ?? '')
     <div class="tag mono" aria-hidden="true"></div>
     <noscript><style>.cases{display:block!important}.case{display:block!important}.shelf,#stage,.loader,.home-hint,.contact-cta{display:none!important}body:not(.loaded) :is(.bar,.sig){visibility:visible}.reveal{opacity:1;mask:none}.piece.reveal:not(.in) :is(img,video,figcaption){opacity:1}.piece figcaption{opacity:.7!important}body{overflow:auto!important}</style></noscript>
     <script>
-      import '../scripts/stage';
+      import '../scripts/loader'; // first and on its own: it writes while the rest arrives
+      import('../scripts/stage');
     </script>
   </body>
 </html>
