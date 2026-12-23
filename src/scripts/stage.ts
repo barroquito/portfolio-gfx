@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createTurntableScene, NEEDLE, type PageMotion, type TurntableScene } from './turntable-scene';
 import { lenis } from './smooth-scroll';
+import { inkReveal } from './ink-reveal';
 import { openContact } from './contact';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -22,7 +23,7 @@ const tagY = gsap.quickTo(tag, 'y', { duration: lag, ease: 'power3' });
 document.querySelectorAll('.bar, .sig, .shelf, .contact-cta').forEach(el => el.setAttribute('inert', ''));
 
 let scene: TurntableScene | null = null;
-let triggers: ScrollTrigger[] = [];
+let triggers: { kill(): void }[] = [];
 let glitchAt = 0;
 let introDone: Promise<unknown> = Promise.resolve();
 
@@ -38,19 +39,12 @@ function glitch(el: Element) {
 function mountCase(article: HTMLElement) {
   triggers.forEach(t => t.kill());
   triggers = [];
-  article.querySelectorAll<HTMLElement>('.reveal').forEach(el => {
-    if (reduced) return el.classList.add('in');
-    triggers.push(ScrollTrigger.create({
-      trigger: el, start: 'top 88%', once: true,
-      onEnter: () => { el.classList.add('in'); if (el.matches('.chapter-title, .piece')) glitch(el); },
-    }));
-  });
-  // pieces drift inside their frame while scrolling (individual translate/scale props, so it never fights the reveal transform);
+  if (reduced) article.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+  else triggers.push(inkReveal(article));
+  // pieces drift inside their frame while scrolling (--py sits on the figure, so the canvas of ink-reveal.ts drifts with the media);
   // a short drift that trails the scroll by a second reads as weight, not as a jolt
   if (!reduced) article.querySelectorAll<HTMLElement>('.piece').forEach(fig => {
-    const m = fig.querySelector('img, video');
-    if (!m) return;
-    const tw = gsap.fromTo(m, { '--py': '-3.5%' }, { '--py': '3.5%', ease: 'none',
+    const tw = gsap.fromTo(fig, { '--py': '-3.5%' }, { '--py': '3.5%', ease: 'none',
       scrollTrigger: { trigger: fig, start: 'top bottom', end: 'bottom top', scrub: 1 } });
     triggers.push(tw.scrollTrigger!);
   });
